@@ -173,8 +173,7 @@ foreach ($o in $M.optional) {
             Step $o.label
             $script:OcproxyWire = $null
             if (Test-Cmd ocproxy) {
-                $v = try { (& ocproxy --version 2>$null | Out-String).Trim() } catch { "installed" }
-                Set-Status $o.id "ok" $v
+                Set-Status $o.id "ok" (Get-OCProxyVersion)
             } else {
                 Info "installing ocproxy release binary (no Bun needed)..."
                 try {

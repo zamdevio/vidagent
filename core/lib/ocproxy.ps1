@@ -76,3 +76,21 @@ function Get-OCPairLink {
     if ($anyPair.Success) { return @{ local = $anyPair.Value.Trim(); tailnet = $t } }
     return @{ local = $null; tailnet = $t }
 }
+
+# Version extraction with graceful fallback: try the `version` COMMAND, then --version,
+# then extract any semver from the output; if nothing parses, print the first line
+# as-is (compacted) instead of dumping the whole usage text.
+function Get-OCProxyVersion {
+    $raw = Invoke-OCPlain @("version")
+    if ($raw -match '(\d+\.\d+\.\d+)') { return "ocproxy $($Matches[1])" }
+    $raw2 = try { (& ocproxy --version 2>&1 | Out-String).Trim() } catch { "" }
+    if ($raw2 -match '(\d+\.\d+\.\d+)') { return "ocproxy $($Matches[1])" }
+    $line = ($raw2 -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 1)
+    if (-not $line) { $line = ($raw -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 1) }
+    if ($line) {
+        $line = $line.Trim()
+        if ($line.Length -gt 80) { $line = $line.Substring(0, 77) + "..." }
+        return $line
+    }
+    return "ocproxy (version unknown)"
+}

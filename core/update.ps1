@@ -44,9 +44,14 @@ if (Test-Cmd ocproxy) {
     try {
         $chk = Invoke-OCPlain @("upgrade")
         $chk.Trim() -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "      $_" -ForegroundColor DarkGray }
-        $app = Invoke-OCPlain @("upgrade", "--apply")
-        $app.Trim() -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "      $_" -ForegroundColor DarkGray }
-        Ok "ocproxy upgrade flow finished (see log above)"
+        if ($chk -match 'up to date') {
+            if ($chk -match '\((\d+\.\d+\.\d+)\)') { Ok "ocproxy already latest ($($Matches[1])) - skipping apply" }
+            else { Ok "ocproxy already latest - skipping apply" }
+        } else {
+            $app = Invoke-OCPlain @("upgrade", "--apply")
+            $app.Trim() -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "      $_" -ForegroundColor DarkGray }
+            Ok "ocproxy upgrade applied (see log above)"
+        }
     } catch { Warn "ocproxy upgrade failed - run 'ocproxy upgrade --apply' manually" }
 } else { Step "ocproxy"; Set-Status "ocproxy" "skip" "not installed" }
 
@@ -63,8 +68,6 @@ foreach ($t in @("cuthol", "agentcut")) {
     Ok "${t}: $v"
 }
 if (Test-Cmd ocproxy) {
-    $v = try { (& ocproxy --version 2>$null | Out-String).Trim() } catch { "?" }
-    Ok "ocproxy: $v"
+    Ok "ocproxy: $(Get-OCProxyVersion)"
 }
-
 Write-Host "`nDone. New OpenCode session picks up updated MCP servers." -ForegroundColor Green
