@@ -70,18 +70,63 @@ foreach ($e in $sel.Values) {
             Ok "OpenCode CLI removed"
         }
         'nsis' {
+            # the STANDARD Windows way: close the app, run its registered uninstaller
+            # silently, verify, then sweep leftovers.
+            $appMatch = $e.match
+            $procMatch = if ($e.procMatch) { $e.procMatch } else { $appMatch }
+            Info "closing app processes ($procMatch)..."
+            Get-Process | Where-Object { $_.Name -like "*$procMatch*" } |
+                Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+
             $un = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Uninstall*.exe" -ErrorAction SilentlyContinue |
-                  Where-Object FullName -like "*$($e.match)*" | Select-Object -First 1 -ExpandProperty FullName
-            if (-not $un) {
+                  Where-Object FullName -like "*$appMatch*" | Select-Object -First 1 -ExpandProperty FullName
+            $exePath = $un; $argList = @("/S")
+            if (-not $exePath) {
                 # registry fallback (covers installers that don't drop an Uninstall*.exe)
                 $keys = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
                                        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue
                 $reg = $keys | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } |
-                       Where-Object { $_.DisplayName -like "*$($e.match)*" -and $_.UninstallString } | Select-Object -First 1
-                if ($reg) { $un = $reg.UninstallString }
+                       Where-Object { $_.DisplayName -like "*$appMatch*" -and $_.UninstallString } | Select-Object -First 1
+                if ($reg) {
+                    # UninstallString may be: "C:\path\app.exe" --uninstall   -> parse properly
+                    $s = $reg.UninstallString.Trim()
+                    if ($s.StartsWith('"')) {
+                        $idx = $s.IndexOf('"', 1)
+                        $exePath = $s.Substring(1, $idx - 1)
+                        $rest = $s.Substring($idx + 1).Trim()
+                        $argList = @(); if ($rest) { $argList += ($rest -split '\s+') }
+                        $argList += "/S"
+                    } else {
+                        $parts = $s -split '\s+', 2
+                        $exePath = $parts[0]; $argList = @("/S")
+                        if ($parts[1]) { $argList = @(($parts[1] -split '\s+') + "/S") }
+                    }
+                }
             }
-            if ($un) { Info "running: $un"; Start-Process cmd.exe -ArgumentList "/c", "`"$un`" /S" -Wait; Ok "removed via uninstaller" }
-            else { Warn "uninstaller not found - remove via Windows Settings > Apps" }
+            if ($exePath) {
+                Info "running uninstaller: $exePath $($argList -join ' ')"
+                try { Start-Process -FilePath $exePath -ArgumentList $argList -Wait -ErrorAction Stop } catch { Warn "uninstaller exit: $($_.Exception.Message)" }
+            } else { Warn "no uninstaller found - falling back to direct cleanup" }
+
+            # VERIFY - never just claim success
+            if (Find-DesktopApp) {
+                Warn "app still detected after uninstaller - direct cleanup"
+                if ($e.dir) {
+                    $d = Expand-Home $e.dir
+                    if (Test-Path $d) { Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }
+                }
+            }
+            if ($e.dir) {
+                $d = Expand-Home $e.dir
+                if (Test-Path $d) { Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue; Ok "leftover dir swept: $d" }
+            }
+            # sweep leftover Start Menu shortcuts too
+            Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs" `
+                -Recurse -Filter "*.lnk" -ErrorAction SilentlyContinue |
+                Where-Object Name -like "*$appMatch*" | Remove-Item -Force -ErrorAction SilentlyContinue
+            if (-not (Find-DesktopApp)) { Ok "verified: app removed" }
+            else { Warn "STILL present - remove via Windows Settings > Apps" }
         }
         'npm-uninstall' {
             npm uninstall -g $e.pkg 2>$null | Out-Null
@@ -112,7 +157,12 @@ foreach ($e in $sel.Values) {
                     if (Test-Path $ep) { Remove-Item $ep -Recurse -Force -ErrorAction SilentlyContinue }
                 }
             }
-            Ok "$($e.id) removed (winget may prompt - check its window)"
+            Refresh-Path
+            if ($e.checkCmd -and (Test-Cmd $e.checkCmd)) {
+                Warn "$($e.id) STILL detected - winget may need UI confirmation; re-run or use Settings > Apps"
+            } else {
+                Ok "$($e.id) removed and verified"
+            }
         }
         'uv-remove' {
             try { winget uninstall --id $e.winget -e --silent 2>$null | Out-Null } catch {}
