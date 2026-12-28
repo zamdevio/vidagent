@@ -5,6 +5,9 @@ $ErrorActionPreference = "Continue"
 try { $host.UI.RawUI.WindowTitle = "vidagent setup" } catch {}
 $ROOT = Split-Path -Parent $PSScriptRoot   # core/ -> repo root (BEFORE lib load)
 
+# keep tool junk (env-var quirks etc.) out of the repo: work from a scratch dir
+Set-Location $env:TEMP
+
 # ---- shared library
 . (Join-Path $PSScriptRoot "lib\common.ps1")
 . (Join-Path $PSScriptRoot "lib\tools.ps1")
