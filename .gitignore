@@ -1,0 +1,8 @@
+# secrets - never commit
+config/opencode.json
+
+# downloads / temp junk
+*.zip
+*.log
+*.tmp
+temp/
