@@ -1,16 +1,15 @@
 # core/lib/terminal.ps1 - launching tools without window spam.
 # Uses Windows Terminal TABS when available (attaches to existing window), falls back to powershell.
 
-# Open a PowerShell command as a NEW TAB in the existing Windows Terminal window.
+# Open a PowerShell command in a VISIBLE console window (for phase-2 logs etc.).
+# We deliberately do NOT use `wt -w 0` anymore: launching it from a hidden, console-less
+# parent made the terminal app's single-instance handshake close the WHOLE app (bug we hit).
+# Instead we rely on Windows 11 default-terminal handoff: a new console from a console-less
+# parent is hosted by the user's default terminal (a WT tab) automatically.
 function Open-InTerminal($tabTitle, $psCommand) {
-    $b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($psCommand))
-    $wt = Get-ToolExe "wt"
-    if ($wt) {
-        # -w 0 = attach to the most recent terminal window -> opens as a tab
-        Start-Process $wt -ArgumentList "-w 0 nt --title `"$tabTitle`" powershell -NoExit -EncodedCommand $b64"
-    } else {
-        Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $b64
-    }
+    $cmd = "try { `$host.UI.RawUI.WindowTitle = '$tabTitle' } catch {}; $psCommand"
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+    Start-Process powershell -ArgumentList "-NoExit", "-EncodedCommand", $b64
 }
 
 # Launch a CLI tool (agentcut etc.) resolving .exe > .cmd > .ps1 safely.
