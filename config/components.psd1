@@ -46,7 +46,8 @@
     apps = @(
         @{ id = 'occli';    label = 'OpenCode CLI (V2 + old V1 leftovers)'; kind = 'occli'; checkCmd = 'opencode' }
         @{ id = 'ocdesk';   label = 'OpenCode Desktop app'; kind = 'nsis'; match = 'opencode'
-           procMatch = 'opencode-desktop'; dir = '~\AppData\Local\Programs\ai.opencode.desktop' }
+           procMatch = 'opencode-desktop'; dir = '~\AppData\Local\Programs\ai.opencode.desktop'
+           regMatch = 'OpenCode' }
         @{ id = 'cuthol';   label = 'Cuthol'; kind = 'npm-uninstall'; pkg = 'cuthol'; checkCmd = 'cuthol' }
         @{ id = 'agentcut'; label = 'agentcut'; kind = 'npm-uninstall'; pkg = 'agentcut'; checkCmd = 'agentcut' }
         @{ id = 'kinocut';  label = 'Kinocut (uv cache)'; kind = 'uv-cache'; pkg = 'kinocut'; checkCmd = 'uv' }
