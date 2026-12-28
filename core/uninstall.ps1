@@ -188,6 +188,13 @@ foreach ($e in $sel.Values) {
             if (Test-Path $u) { Remove-Item $u -Force -ErrorAction SilentlyContinue }
             Ok "uv removed"
         }
+        'claudedriver' {
+            npm uninstall -g "@anthropic-ai/claude-code" 2>$null | Out-Null
+            [Environment]::SetEnvironmentVariable("ANTHROPIC_BASE_URL", $null, "User")
+            [Environment]::SetEnvironmentVariable("ANTHROPIC_AUTH_TOKEN", $null, "User")
+            Refresh-Path
+            if (Test-Cmd claude) { Warn "claude still found - check other installs" } else { Ok "claude driver + env wiring removed" }
+        }
         'ocproxy' {
             try { [void](Invoke-OCPlain @("service", "stop")) } catch { Info "service not running" }
             foreach ($p in @("$env:APPDATA\ocproxy", "$env:LOCALAPPDATA\ocproxy", "$env:USERPROFILE\.config\ocproxy")) {

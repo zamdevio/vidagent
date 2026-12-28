@@ -169,6 +169,40 @@ foreach ($o in $M.optional) {
                 } catch { Set-Status $o.id "warn" "download/install failed (optional) - TUI/Web UI still work" }
             }
         }
+        'claudedriver' {
+            Step $o.label
+            # 1. Claude Code CLI (free install - no subscription; we never use Anthropic billing)
+            if (Test-Cmd claude) { Ok "claude CLI already present" }
+            else {
+                Info "installing Claude Code CLI (free install)..."
+                try { npm install -g "@anthropic-ai/claude-code" 2>&1 | Out-Null; Refresh-Path } catch {}
+                if (Test-Cmd claude) { Ok "claude CLI installed" }
+                else { Set-Status $o.id "fail" "claude CLI install failed - re-run to retry"; continue }
+            }
+            # 2. wire it to ocproxy (Anthropic protocol -> free-lane upstream)
+            if (Test-Cmd ocproxy) {
+                $port = Get-OCProxyPort
+                $upList = Invoke-OCPlain @("upstream", "list")
+                if ($upList -match '(^|\s)go(\s|$)') { Ok "free-lane upstream 'go' present" }
+                else {
+                    Warn "no 'go' (free-lane) upstream yet - after setup run:"
+                    Write-Host "      ocproxy upstream add go --type opencode-go --api-key <oc_sk_... from OpenCode free-lane auth>" -ForegroundColor Yellow
+                }
+                $secret = [guid]::NewGuid().ToString("N")
+                $tkArgs = @("token", "add", "claude-studio", $secret)
+                if (Test-OCFlag "token" "upstream") { $tkArgs += @("--upstream", "go") }
+                if (Test-OCFlag "token" "protocol") { $tkArgs += @("--protocol", "anthropic") }
+                $tk = Invoke-OCPlain $tkArgs
+                if (($tk -match '"ok"\s*:\s*true') -or ($LASTEXITCODE -eq 0) -or ($tk -match '\[ok\]')) {
+                    [Environment]::SetEnvironmentVariable("ANTHROPIC_BASE_URL", "http://127.0.0.1:$port", "User")
+                    [Environment]::SetEnvironmentVariable("ANTHROPIC_AUTH_TOKEN", $secret, "User")
+                    Ok "claude wired to ocproxy (user env vars ANTHROPIC_BASE_URL/AUTH_TOKEN set)"
+                    Write-Host "      restart terminals -> agentcut Studio chat now works (free-lane via ocproxy)" -ForegroundColor DarkGray
+                } else { Warn "client token add failed: $($tk.Trim())" }
+            } else {
+                Warn "ocproxy not installed - claude CLI installed but unwired. Tick 'ocproxy' too, then re-run setup."
+            }
+        }
         'ocproxy' {
             Step $o.label
             $script:OcproxyWire = $null

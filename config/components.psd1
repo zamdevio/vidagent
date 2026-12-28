@@ -41,6 +41,7 @@
         @{ id = 'desktop';  label = 'OpenCode Desktop app (GUI)'; kind = 'desktop'
            url = 'https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-win-x64.exe' }
         @{ id = 'ocproxy';  label = 'ocproxy - local proxy hub (multi-client + OpenCode free-lane)'; kind = 'ocproxy' }
+        @{ id = 'claudedriver'; label = 'Claude Code CLI driver - makes agentcut Studio chat work (free via ocproxy)'; kind = 'claudedriver' }
     )
 
     # uninstaller: apps/tools (checkCmd = quick presence probe for the GUI)
@@ -64,6 +65,7 @@
         @{ id = 'dockerapp'; label = 'Docker Desktop (if setup installed it for YABBE)'; kind = 'winget-uninstall'
            winget = 'Docker.DockerDesktop'; checkCmd = 'docker'; regMatch = 'Docker Desktop'; confirm = $true }
         @{ id = 'ocproxy';  label = 'ocproxy (local proxy hub)'; kind = 'ocproxy'; checkCmd = 'ocproxy' }
+        @{ id = 'claudedriver'; label = 'Claude Code CLI driver (agentcut Studio chat)'; kind = 'claudedriver'; checkCmd = 'claude' }
     )
 
     # uninstaller: data/settings (safe to remove, but they hold YOUR stuff)

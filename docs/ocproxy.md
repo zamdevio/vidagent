@@ -73,6 +73,21 @@ Pairing facts the scripts respect:
   devices) — the scripts print it as a secondary option and open the local one.
 - `pair rotate` / `pair logout` (= revoke all sessions) invalidate old links/sessions.
 
+## The agentcut Studio chat, powered by your free lane (optional component)
+
+The Studio's chat box only drives `claude` / `codex` CLIs — OpenCode edits projects via
+the agentcut **MCP** instead (talk in OpenCode, watch the Studio timeline). To get the
+"chat right inside the Studio" experience with your free lane, tick
+**"Claude Code CLI driver"** in setup. It:
+
+1. installs the Claude Code CLI (free install — vidagent never touches Anthropic billing)
+2. mints an ocproxy client token: `ocproxy token add claude-studio <secret> --upstream go --protocol anthropic`
+3. sets user env vars `ANTHROPIC_BASE_URL=http://127.0.0.1:<port>` + `ANTHROPIC_AUTH_TOKEN=<secret>`
+
+Restart terminals → agentcut Studio detects `claude` → its chat drives edits **through
+your OpenCode free lane via ocproxy**. Requires the `go` upstream (free-lane key from
+OpenCode auth).
+
 ## Upgrades
 
 ```powershell
