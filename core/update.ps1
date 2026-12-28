@@ -71,3 +71,16 @@ if (Test-Cmd ocproxy) {
     Ok "ocproxy: $(Get-OCProxyVersion)"
 }
 Write-Host "`nDone. New OpenCode session picks up updated MCP servers." -ForegroundColor Green
+
+# ---- vidagent self-upgrade check
+Step "vidagent self"
+try {
+    & (Join-Path $PSScriptRoot "upgrade.ps1") -CheckOnly | Out-Host
+    if ($LASTEXITCODE -eq 10) {
+        if (Show-ConfirmYes "A newer vidagent release is available. Upgrade now?" "vidagent self-upgrade") {
+            & (Join-Path $PSScriptRoot "upgrade.ps1") -Yes | Out-Host
+        } else {
+            Write-Host "      run launcher button 12 later, or: core\upgrade.ps1" -ForegroundColor DarkGray
+        }
+    }
+} catch { Info "self-upgrade check failed (non-fatal)" }

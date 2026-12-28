@@ -67,6 +67,7 @@ it verifies everything and only fixes what's missing or broken.
 | 9 | Open config folder | ocproxy creds, MCP servers |
 | 10 | How-to + examples | Beginner guide + graded prompts |
 | 11 | Update tools | Pull latest upstream cuthol / agentcut / OpenCode / kinocut / ocproxy |
+| 12 | Upgrade vidagent | Self-update from GitHub releases (config/token preserved) |
 | 11 | ocproxy service + pair | Start ocproxy, open the dashboard (upstreams, tokens, requests) |
 
 ## ✨ Design highlights
@@ -115,6 +116,25 @@ up. See [architecture](docs/architecture.md#how-to-add-a-component-example-addin
 - Roto/tracking on free local tools is decent, not After-Effects tier.
 - Motion graphics render frame-by-frame — complex 60s animations take minutes of CPU.
 - Output quality tracks your model — the guardrailed tools compensate a lot.
+
+## 🔄 Self-upgrade (built-in)
+
+vidagent updates **itself** — no git required on the target machine:
+
+```powershell
+core\upgrade.ps1            # check + apply (asks for confirmation)
+core\upgrade.ps1 -CheckOnly # just report
+```
+
+Or launcher button 12. It reads the latest semver tag from GitHub, downloads the codeload
+zip, syncs it into the folder, and **preserves `config\opencode.json`** (your token).
+
+**Maintainer release flow:**
+```bash
+# bump VERSION file, then:
+git commit -am "release v1.0.1" && git tag v1.0.1 && git push && git push origin v1.0.1
+```
+Every installed copy (your boy's PC included) picks it up via button 12 or `update.ps1`.
 
 ## 📄 License
 

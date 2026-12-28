@@ -7,7 +7,7 @@ $ROOT = Split-Path -Parent $PSScriptRoot   # apps/ -> repo root (BEFORE lib load
 
 Hide-MyConsole   # launcher is pure GUI - never show a console behind it
 
-$form = New-Form "vidagent" 460 735
+$form = New-Form "vidagent" 460 787
 $titleLbl = New-Label "vidagent launcher" 20 15
 $titleLbl.Font = New-Object System.Drawing.Font("Segoe UI", 14, [System.Drawing.FontStyle]::Bold)
 $form.Controls.Add($titleLbl)
@@ -86,7 +86,11 @@ AddBtn "11. Update tools (pull latest upstream)" {
     Open-InTerminal "vidagent update" "& '$ROOT\core\update.ps1'"
 } $teal
 
-$status = New-Label "OpenCode: TUI (3) / Web (4) / Desktop (5). Setup+Uninstall: GUI first, log after Continue." 22 690
+AddBtn "12. Upgrade vidagent itself (self-update)" {
+    Open-InTerminal "vidagent upgrade" "& '$ROOT\core\upgrade.ps1'"
+} $teal
+
+$status = New-Label "OpenCode: TUI (3) / Web (4) / Desktop (5). Setup+Uninstall: GUI first, log after Continue." 22 742
 $status.ForeColor = [System.Drawing.Color]::Gray
 $form.Controls.Add($status)
 
