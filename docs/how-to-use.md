@@ -21,11 +21,12 @@ Double-click **`launcher.bat`** — ten buttons:
 | 3 | OpenCode TUI | Full-screen terminal agent |
 | 4 | OpenCode Web UI | Agent in your browser |
 | 5 | OpenCode Desktop | Native GUI app |
-| 6 | Health check | Verifies everything, names what's broken |
-| 7 | Uninstall / clean up | Smart picker - only shows what's installed |
-| 8 | Open config folder | ocproxy URL, tokens, MCP servers |
-| 9 | How-to + examples | This guide + ready-made prompts |
-| 10 | Update tools | Pull the latest upstream versions |
+| 6 | ocproxy dashboard | Service start (port-aware) + pairing link with session token |
+| 7 | Health check | Verifies everything, names what's broken |
+| 8 | Uninstall / clean up | Smart picker - only shows what's installed |
+| 9 | Open config folder | ocproxy URL, tokens, MCP servers |
+| 10 | How-to + examples | This guide + ready-made prompts |
+| 11 | Update tools | Pull the latest upstream versions |
 
 The three OpenCode buttons (3/4/5) are the same brain in different clothes - pick the
 one you like. Setup and Uninstall open **only their GUI** first; a terminal with the

@@ -62,29 +62,29 @@ AddBtn "5. OpenCode Desktop app (GUI)" {
     else { Show-Missing "OpenCode Desktop (select it in setup - button 1)" }
 } $blue
 
-AddBtn "6. Health check (doctor)" {
+AddBtn "6. ocproxy dashboard (service + pair)" {
+    Open-InTerminal "vidagent ocproxy" "& '$ROOT\core\ocproxy-pair.ps1'"
+} $blue
+
+AddBtn "7. Health check (doctor)" {
     Open-InTerminal "vidagent doctor" "& '$ROOT\core\doctor.ps1'"
 } $gray
 
-AddBtn "7. Uninstall / clean up" {
+AddBtn "8. Uninstall / clean up" {
     Start-HiddenSelect "$ROOT\apps\select-uninstall.ps1"
 } $red
 
-AddBtn "8. Open config folder" {
+AddBtn "9. Open config folder" {
     Start-Process explorer "$env:USERPROFILE\.config\opencode"
 } $gray
 
-AddBtn "9. How-to + example videos (docs)" {
+AddBtn "10. How-to + example videos (docs)" {
     Start-Process notepad (Join-Path $ROOT "docs\how-to-use.md")
 } $gray
 
-AddBtn "10. Update tools (pull latest upstream)" {
+AddBtn "11. Update tools (pull latest upstream)" {
     Open-InTerminal "vidagent update" "& '$ROOT\core\update.ps1'"
 } $teal
-
-AddBtn "11. ocproxy service + pair (dashboard)" {
-    Open-InTerminal "vidagent ocproxy" "& '$ROOT\core\ocproxy-pair.ps1'"
-} $blue
 
 $status = New-Label "OpenCode: TUI (3) / Web (4) / Desktop (5). Setup+Uninstall: GUI first, log after Continue." 22 690
 $status.ForeColor = [System.Drawing.Color]::Gray

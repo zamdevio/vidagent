@@ -58,11 +58,20 @@ vidagent's MCP servers stay wired to **OpenCode** regardless — but you can reg
 same MCP config in Claude Code / Codex (`~/.claude.json` / `~/.codex/config.toml`) if you
 want the editing tools there too.
 
-## Dashboard + pairing (launcher button 11)
+## Dashboard + pairing (launcher button 6)
 
 `vidagent ocproxy` button: starts the service, runs `ocproxy pair start`, opens the
-dashboard in your browser (fallback dialog with copy/open if it doesn't). From the
-dashboard: add/edit upstreams, mint tokens, inspect live requests, try a model.
+**local** pairing link in your browser (fallback dialog with copy/open if it doesn't).
+From the dashboard: add/edit upstreams, mint tokens, inspect live requests, try a model.
+
+Pairing facts the scripts respect:
+
+- `pair start` (or `pair rotate`) emits a link containing `?pair=ocpair_...` — that **is**
+  the session token. Without it the dashboard stays locked. Links work once and expire in
+  ~5 minutes; just re-run button 6 for a fresh one.
+- If Tailscale is detected you'll also get a **tailnet** link (for your phone/other
+  devices) — the scripts print it as a secondary option and open the local one.
+- `pair rotate` / `pair logout` (= revoke all sessions) invalidate old links/sessions.
 
 ## Upgrades
 
@@ -76,13 +85,23 @@ already current.
 
 ## Uninstall
 
-Launcher button 7 → tick "ocproxy": stops the service, removes `%APPDATA%\ocproxy`,
+Launcher button 8 → tick "ocproxy": stops the service, removes `%APPDATA%\ocproxy`,
 `%LOCALAPPDATA%\ocproxy` (binary + dashboard files), and the npm package if present.
+
+## Ports (no hacks)
+
+Default port is **7410**. If it's busy (another process holds it), vidagent detects the
+failed startup and moves ocproxy to the first free port **7410–7419 using the official
+`ocproxy config set port <n>`** — then restarts the service. Nothing is killed, nothing is
+forced. The chosen port is what OpenCode gets wired to, so everything stays consistent.
 
 ## Troubleshooting
 
-- Port busy: `ocproxy service start` names the holder; `ocproxy service start --yes`
-  stops an ocproxy process that holds it.
+- Port busy: handled automatically (free port found + `config set port`). Manual: pick a
+  port yourself with `ocproxy config set port 7411`, then `ocproxy service start`.
+- Proxy "exited during startup": check `%LOCALAPPDATA%\ocproxy\logs\proxy.log` — usually
+  the port (handled above) or a broken upstream.
+- Pair link expired (5 min): re-run launcher button 6.
 - Config/secrets: `%APPDATA%\ocproxy` (`config.json`, `secrets.json`) — secrets never
   leave the machine.
 - Doctor: `ocproxy doctor` checks environment, dirs, cloudflared/Tailscale presence.

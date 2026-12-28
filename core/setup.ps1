@@ -16,6 +16,7 @@ Set-Location $env:TEMP
 . (Join-Path $PSScriptRoot "lib\config.ps1")
 . (Join-Path $PSScriptRoot "lib\gui.ps1")
 . (Join-Path $PSScriptRoot "lib\terminal.ps1")
+. (Join-Path $PSScriptRoot "lib\ocproxy.ps1")
 
 # ---- manifest (single source of truth)
 $M = Import-PowerShellDataFile (Join-Path $ROOT "config\components.psd1")
@@ -189,39 +190,44 @@ foreach ($o in $M.optional) {
                 }
             }
             if (Test-Cmd ocproxy) {
-                try {
-                    $st = (& ocproxy service start 2>&1 | Out-String)
-                    $urlLine = ($st -split "`r?`n" | Where-Object { $_ -match 'http://127\.0\.0\.1' } | Select-Object -First 1)
-                    if ($urlLine) { Ok ($urlLine.Trim()) } else { Info "service start done" }
-                } catch { Warn "service start failed - run 'ocproxy service start' manually" }
+                $svc = Start-OCService
+                if ($svc.ok) { Ok ("service on http://127.0.0.1:$($svc.port)  ($($svc.note))") }
+                else { Warn "service: $($svc.note)" }
                 $freeai = Read-Host "freeai.com API key (auto-creates ocproxy upstream + OpenCode client token - Enter to skip)"
                 if ($freeai) {
                     try {
-                        $up = (& ocproxy upstream add freeai --type openai --base-url https://freeai.com/v1 --api-key $freeai --json 2>&1 | Out-String)
-                        if (-not (($up -match '"ok"\s*:\s*true') -or ($LASTEXITCODE -eq 0))) { throw ($up.Trim()) }
+                        # feature-detect flags so new ocproxy versions can't break us
+                        $upArgs = @("upstream", "add", "freeai", "--type", "openai")
+                        if (Test-OCFlag "upstream" "base-url") { $upArgs += @("--base-url", "https://freeai.com/v1") }
+                        elseif (Test-OCFlag "upstream" "url") { $upArgs += @("--url", "https://freeai.com/v1") }
+                        else { Info "no base-url flag found - upstream will use the type default; verify in dashboard" }
+                        $upArgs += @("--api-key", $freeai)
+                        $up = Invoke-OCPlain $upArgs
+                        if (-not (($up -match '"ok"\s*:\s*true') -or ($LASTEXITCODE -eq 0) -or ($up -match '\[ok\]'))) { throw ($up.Trim()) }
                         $secret = [guid]::NewGuid().ToString("N")
-                        $tk = (& ocproxy token add vidagent-opencode $secret --upstream freeai --protocol openai --json 2>&1 | Out-String)
-                        if (-not (($tk -match '"ok"\s*:\s*true') -or ($LASTEXITCODE -eq 0))) { throw ($tk.Trim()) }
-                        $script:OcproxyWire = @{ url = "http://127.0.0.1:7410/v1"; key = $secret }
+                        $tkArgs = @("token", "add", "vidagent-opencode", $secret)
+                        if (Test-OCFlag "token" "upstream") { $tkArgs += @("--upstream", "freeai") }
+                        if (Test-OCFlag "token" "protocol") { $tkArgs += @("--protocol", "openai") }
+                        $tk = Invoke-OCPlain $tkArgs
+                        if (-not (($tk -match '"ok"\s*:\s*true') -or ($LASTEXITCODE -eq 0) -or ($tk -match '\[ok\]'))) { throw ($tk.Trim()) }
+                        $port = Get-OCProxyPort
+                        $script:OcproxyWire = @{ url = "http://127.0.0.1:$port/v1"; key = $secret }
                         Ok "ocproxy upstream 'freeai' + client token 'vidagent-opencode' created"
-                        Write-Host "      OpenCode will point at http://127.0.0.1:7410/v1 (client key auto-set)" -ForegroundColor DarkGray
+                        Write-Host "      OpenCode will point at http://127.0.0.1:$port/v1 (client key auto-set)" -ForegroundColor DarkGray
                         Write-Host "      free-lane later: ocproxy upstream add go --type opencode-go --api-key <oc_sk_...>" -ForegroundColor DarkGray
                     } catch {
                         Warn "auto-wire failed: $($_.Exception.Message)"
-                        Write-Host "      wire it in the dashboard (button 11) or see docs\ocproxy.md" -ForegroundColor Yellow
+                        Write-Host "      wire it in the dashboard (button 6) or see docs\ocproxy.md" -ForegroundColor Yellow
                     }
                 } else {
-                    Write-Host "      wire upstreams/tokens later in the dashboard (button 11) or docs\ocproxy.md" -ForegroundColor DarkGray
+                    Write-Host "      wire upstreams/tokens later in the dashboard (button 6) or docs\ocproxy.md" -ForegroundColor DarkGray
                 }
-                try {
-                    $pair = (& ocproxy pair start 2>&1 | Out-String)
-                    $m = [regex]::Match($pair, 'https?://\S+')
-                    if ($m.Success) {
-                        $link = $m.Value.Trim('.', ' ', '"')
-                        try { Start-Process $link; Ok "dashboard opened: $link" }
-                        catch { Ok "dashboard link: $link" }
-                    } else { Info "pair link not shown - open http://127.0.0.1:7410 or run 'ocproxy pair start'" }
-                } catch { Info "pair skipped - open http://127.0.0.1:7410" }
+                $pair = Invoke-OCPlain @("pair", "start")
+                $plink = Get-OCPairLink $pair
+                if ($plink.local) {
+                    try { Start-Process $plink.local; Ok "dashboard opened: $($plink.local)" }
+                    catch { Ok "dashboard link: $($plink.local)" }
+                } else { Info "dashboard: http://127.0.0.1:$(Get-OCProxyPort)" }
             } else {
                 Set-Status $o.id "fail" "could not install - re-run to retry (or npm i -g @zamdevio/ocproxy)"
             }

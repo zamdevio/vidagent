@@ -13,6 +13,7 @@ Set-Location $env:TEMP
 . (Join-Path $PSScriptRoot "lib\config.ps1")
 . (Join-Path $PSScriptRoot "lib\gui.ps1")
 . (Join-Path $PSScriptRoot "lib\terminal.ps1")
+. (Join-Path $PSScriptRoot "lib\ocproxy.ps1")
 
 $M = Import-PowerShellDataFile (Join-Path $ROOT "config\components.psd1")
 if (-not $M) { Write-Host "FATAL: could not read config\components.psd1" -ForegroundColor Red; exit 1 }
@@ -188,7 +189,7 @@ foreach ($e in $sel.Values) {
             Ok "uv removed"
         }
         'ocproxy' {
-            try { ocproxy service stop 2>&1 | Out-Null } catch { Info "service not running" }
+            try { [void](Invoke-OCPlain @("service", "stop")) } catch { Info "service not running" }
             foreach ($p in @("$env:APPDATA\ocproxy", "$env:LOCALAPPDATA\ocproxy", "$env:USERPROFILE\.config\ocproxy")) {
                 if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue; Ok "removed $p" }
             }

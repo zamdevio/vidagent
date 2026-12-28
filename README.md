@@ -61,11 +61,12 @@ it verifies everything and only fixes what's missing or broken.
 | 3 | OpenCode TUI | Full-screen terminal agent |
 | 4 | OpenCode Web UI | Agent in your browser (one-time pair link) |
 | 5 | OpenCode Desktop | Native GUI app |
-| 6 | Health check (doctor) | Verifies tools, config, MCP servers |
-| 7 | Uninstall / clean up | Smart picker — only shows what's actually installed |
-| 8 | Open config folder | ocproxy creds, MCP servers |
-| 9 | How-to + examples | Beginner guide + graded prompts |
-| 10 | Update tools | Pull latest upstream cuthol / agentcut / OpenCode / kinocut / ocproxy |
+| 6 | ocproxy dashboard | Start ocproxy, open the dashboard (upstreams, tokens, requests) |
+| 7 | Health check (doctor) | Verifies tools, config, MCP servers |
+| 8 | Uninstall / clean up | Smart picker — only shows what's actually installed |
+| 9 | Open config folder | ocproxy creds, MCP servers |
+| 10 | How-to + examples | Beginner guide + graded prompts |
+| 11 | Update tools | Pull latest upstream cuthol / agentcut / OpenCode / kinocut / ocproxy |
 | 11 | ocproxy service + pair | Start ocproxy, open the dashboard (upstreams, tokens, requests) |
 
 ## ✨ Design highlights

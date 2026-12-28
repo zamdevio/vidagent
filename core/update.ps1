@@ -6,6 +6,7 @@ Set-Location $env:TEMP
 
 . (Join-Path $PSScriptRoot "lib\common.ps1")
 . (Join-Path $PSScriptRoot "lib\tools.ps1")
+. (Join-Path $PSScriptRoot "lib\ocproxy.ps1")
 
 Write-Host "=== vidagent update - checking latest upstreams ===" -ForegroundColor Cyan
 
@@ -41,8 +42,10 @@ try { uv cache clean kinocut 2>$null | Out-Null; Ok "uv cache cleared" } catch {
 if (Test-Cmd ocproxy) {
     Step "ocproxy (built-in upgrade)"
     try {
-        & ocproxy upgrade 2>&1 | Out-Host
-        & ocproxy upgrade --apply 2>&1 | Out-Host
+        $chk = Invoke-OCPlain @("upgrade")
+        $chk.Trim() -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "      $_" -ForegroundColor DarkGray }
+        $app = Invoke-OCPlain @("upgrade", "--apply")
+        $app.Trim() -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "      $_" -ForegroundColor DarkGray }
         Ok "ocproxy upgrade flow finished (see log above)"
     } catch { Warn "ocproxy upgrade failed - run 'ocproxy upgrade --apply' manually" }
 } else { Step "ocproxy"; Set-Status "ocproxy" "skip" "not installed" }
