@@ -1,6 +1,7 @@
 # core/setup.ps1 - vidagent installer/repairer (manifest-driven).
+# Phase 2: runs in a visible console with -ChoicesFile (written by apps\select-setup.ps1).
 # Re-running = repair. Use -All to install everything without the chooser.
-param([switch]$All)
+param([switch]$All, [string]$ChoicesFile)
 $ErrorActionPreference = "Continue"
 try { $host.UI.RawUI.WindowTitle = "vidagent setup" } catch {}
 $ROOT = Split-Path -Parent $PSScriptRoot   # core/ -> repo root (BEFORE lib load)
@@ -19,20 +20,24 @@ Set-Location $env:TEMP
 $M = Import-PowerShellDataFile (Join-Path $ROOT "config\components.psd1")
 if (-not $M) { Write-Host "FATAL: could not read config\components.psd1" -ForegroundColor Red; exit 1 }
 
-# ---- component chooser
+# ---- component choices: from -ChoicesFile (headless phase 1), -All, or inline chooser fallback
 $C = @{}
-if ($All) {
+if ($ChoicesFile -and (Test-Path $ChoicesFile)) {
+    $raw = Get-Content $ChoicesFile -Raw | ConvertFrom-Json
+    foreach ($o in $M.optional) {
+        $prop = $raw.PSObject.Properties[$o.id]
+        if ($prop) { $C[$o.id] = [bool]$prop.Value }
+    }
+} elseif ($All) {
     foreach ($o in $M.optional) { $C[$o.id] = $true }
 } else {
-    $hid = Hide-MyConsole   # real conhost: hide behind the chooser
-    if (-not $hid) { Write-Host "A chooser window is opening - make your choices there. This tab shows the setup log after you continue." -ForegroundColor Cyan }
+    Write-Host "A chooser window is opening - make your choices there." -ForegroundColor Cyan
     $items = foreach ($o in $M.optional) {
         @{ id = $o.id; label = $o.label; default = [bool]$o.default }
     }
     $coreLabels = ($M.core | ForEach-Object label) -join ', '
     $chosen = Show-ComponentChooser $items "vidagent setup - choose components" `
         "Required core (always installed): $coreLabels"
-    Show-MyConsole   # bring the log console back for the install run
     if ($null -eq $chosen) { Write-Host "Cancelled."; exit 0 }
     foreach ($o in $M.optional) { $C[$o.id] = [bool]$chosen[$o.id] }
 }

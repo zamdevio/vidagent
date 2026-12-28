@@ -12,22 +12,24 @@ No terminal skills needed. If you can double-click, you can use this.
 5. Wait until it prints **ALL GOOD**. First run downloads tools - 5 to 15 minutes.
 
 ## Daily use
-Double-click **`launcher.bat`**. Nine buttons:
+Double-click **`launcher.bat`** — ten buttons:
 
 | # | Button | What it does |
 |---|--------|--------------|
-| 1 | Run setup / repair | Install or fix anything missing (safe to re-run anytime) |
-| 2 | agentcut Studio | Browser visual timeline - your review window |
-| 3 | OpenCode TUI | OpenCode in a terminal tab (full-screen) |
-| 4 | OpenCode Web UI | OpenCode in your browser |
-| 5 | OpenCode Desktop | OpenCode as a normal app window |
-| 6 | Health check | Doctor: verifies everything, tells you what's broken |
-| 7 | Uninstall / clean up | Pick exactly what to remove, with confirmations |
-| 8 | Open config folder | Your OpenCode settings (ocproxy URL, tokens, MCP) |
-| 9 | How-to + examples | This guide + ready-made video prompts |
+| 1 | Run setup / repair | GUI chooser (no terminal) → live log after Continue |
+| 2 | agentcut Studio | Visual timeline - your review window |
+| 3 | OpenCode TUI | Full-screen terminal agent |
+| 4 | OpenCode Web UI | Agent in your browser |
+| 5 | OpenCode Desktop | Native GUI app |
+| 6 | Health check | Verifies everything, names what's broken |
+| 7 | Uninstall / clean up | Smart picker - only shows what's installed |
+| 8 | Open config folder | ocproxy URL, tokens, MCP servers |
+| 9 | How-to + examples | This guide + ready-made prompts |
+| 10 | Update tools | Pull the latest upstream versions |
 
 The three OpenCode buttons (3/4/5) are the same brain in different clothes - pick the
-one you like. Everything opens as a **tab** in Windows Terminal (no window spam).
+one you like. Setup and Uninstall open **only their GUI** first; a terminal with the
+live log appears only after you click Continue.
 
 ## Your first edit (2 minutes)
 1. Click **3** (or 4/5). OpenCode opens.

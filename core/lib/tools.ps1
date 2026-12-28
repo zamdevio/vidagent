@@ -167,3 +167,29 @@ function Get-CutholMcpCommand {
     if (Test-Path $bin) { return @("node", $bin) }
     return @("cmd", "/c", "cuthol", "mcp")
 }
+
+# Is an uninstallable item (manifest apps/data entry) present on this PC?
+# Used by the uninstall picker (only offer what exists) and the removal loop (skip guard).
+function Test-ItemPresent($e) {
+    if ($e.paths) {
+        $any = @($e.paths | ForEach-Object { Test-Path (Expand-Home $_) }) -contains $true
+        if ($any) { return $true }
+    }
+    if ($e.checkCmd -and (Test-Cmd $e.checkCmd)) { return $true }
+    switch ($e.kind) {
+        'occli' {
+            return (Test-Cmd opencode) -or (Test-Path "$env:LOCALAPPDATA\opencode-cli")
+        }
+        'nsis' {
+            return ($null -ne (Find-DesktopApp))
+        }
+        'docker-remove' {
+            if (-not (Test-Cmd docker)) { return $false }
+            return ((docker ps -a --filter "name=$($e.container)" --format "{{.Names}}" 2>$null) -contains $e.container)
+        }
+        'npm-uninstall' { return [bool](Test-Cmd $e.pkg) }
+        'uv-cache'      { return [bool](Test-Cmd uv) }
+        'uv-remove'     { return [bool](Test-Cmd uv) -or (Test-Path (Expand-Home '~\.local\bin\uv.exe')) }
+        default         { return ($e.checkCmd -or $e.paths) }
+    }
+}

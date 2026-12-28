@@ -1,4 +1,4 @@
 @echo off
-REM vidagent: setup / repair (component chooser opens, console hides behind it)
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0core\setup.ps1"
-pause
+REM vidagent: setup / repair - PHASE 1 is headless (chooser GUI only, no terminal).
+REM After you click Continue, PHASE 2 opens a terminal with the live install log.
+powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0apps\select-setup.ps1"

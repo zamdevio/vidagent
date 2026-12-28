@@ -8,10 +8,12 @@
 ## Every day
 Double-click `launcher.bat`:
 
-- **3** OpenCode TUI / **4** Web UI / **5** Desktop → pick one, type what you want edited.
-- **2** agentcut Studio → visual timeline to review (its chat box is for paid agents - ignore).
-- **6** Health check when something looks broken.
-- **7** Uninstall when you want to remove things (checkboxes + confirmations).
+- **1** Setup / repair — GUI chooser only; the log terminal appears after Continue
+- **2** agentcut Studio — visual timeline to review (its chat box is for paid agents - ignore)
+- **3/4/5** OpenCode TUI / Web UI / Desktop — three ways to open the same brain
+- **6** Health check when something looks broken
+- **7** Uninstall — smart picker, only shows what's actually installed
+- **10** Update tools — pull the latest upstream versions
 
 ## First edit, copy-paste
 ```
@@ -24,3 +26,4 @@ add a centered title 'Hello', and save next to it.
 - Ready-made prompts (easy → heavy): `docs\examples.md`
 - How it all works: `docs\architecture.md`
 - When things break: `docs\troubleshooting.md`
+- The story: `docs\about.md` · GitHub: github.com/zamdevio/vidagent

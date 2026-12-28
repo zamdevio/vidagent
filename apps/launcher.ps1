@@ -7,7 +7,7 @@ $ROOT = Split-Path -Parent $PSScriptRoot   # apps/ -> repo root (BEFORE lib load
 
 Hide-MyConsole   # launcher is pure GUI - never show a console behind it
 
-$form = New-Form "vidagent" 460 625
+$form = New-Form "vidagent" 460 680
 $titleLbl = New-Label "vidagent launcher" 20 15
 $titleLbl.Font = New-Object System.Drawing.Font("Segoe UI", 14, [System.Drawing.FontStyle]::Bold)
 $form.Controls.Add($titleLbl)
@@ -31,9 +31,16 @@ $green = [System.Drawing.Color]::FromArgb(220, 245, 220)
 $blue  = [System.Drawing.Color]::FromArgb(220, 230, 250)
 $gray  = [System.Drawing.Color]::FromArgb(235, 235, 235)
 $red   = [System.Drawing.Color]::FromArgb(250, 225, 225)
+$teal  = [System.Drawing.Color]::FromArgb(220, 245, 245)
+
+# Headless phase-1 launchers: ONLY the GUI appears; the log console opens after Continue.
+function Start-HiddenSelect($script) {
+    Start-Process powershell -WindowStyle Hidden -ArgumentList `
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$script`""
+}
 
 AddBtn "1. Run setup / repair (choose components)" {
-    Open-InTerminal "vidagent setup" "& '$ROOT\core\setup.ps1'"
+    Start-HiddenSelect "$ROOT\apps\select-setup.ps1"
 } $green
 
 AddBtn "2. Open agentcut Studio (visual timeline)" {
@@ -60,7 +67,7 @@ AddBtn "6. Health check (doctor)" {
 } $gray
 
 AddBtn "7. Uninstall / clean up" {
-    Open-InTerminal "vidagent uninstall" "& '$ROOT\core\uninstall.ps1'"
+    Start-HiddenSelect "$ROOT\apps\select-uninstall.ps1"
 } $red
 
 AddBtn "8. Open config folder" {
@@ -71,7 +78,11 @@ AddBtn "9. How-to + example videos (docs)" {
     Start-Process notepad (Join-Path $ROOT "docs\how-to-use.md")
 } $gray
 
-$status = New-Label "OpenCode: TUI (3) / Web (4) / Desktop (5). Tabs open in Windows Terminal." 22 585
+AddBtn "10. Update tools (pull latest upstream)" {
+    Open-InTerminal "vidagent update" "& '$ROOT\core\update.ps1'"
+} $teal
+
+$status = New-Label "OpenCode: TUI (3) / Web (4) / Desktop (5). Setup+Uninstall: GUI first, log after Continue." 22 635
 $status.ForeColor = [System.Drawing.Color]::Gray
 $form.Controls.Add($status)
 

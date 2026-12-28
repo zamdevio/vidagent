@@ -1,57 +1,119 @@
-# vidagent
+<div align="center">
 
-**Free, native-Windows video editing with AI agents - no WSL, no paid APIs.**
+# 🎬 vidagent
 
-Stack: **ocproxy → freeai.com** (LLM brain, your own tokens) + **OpenCode V2** (harness:
-TUI / Web UI / Desktop) + **local MCP video servers** (editing engine). Everything runs
-on your PC; your footage never leaves it.
+**Free, native-Windows video editing with AI agents — no WSL, no paid APIs.**
 
-Built for people who are **not** terminal-savvy: double-click launchers, a GUI hub with
-9 buttons, component chooser, and a checkbox uninstaller.
+*Your local proxy tokens drive the brain. FFmpeg does the cutting. Nothing leaves your PC.*
 
-## Quick start
-1. Double-click **`setup.bat`** → pick components → paste your ocproxy URL + token.
-2. Double-click **`launcher.bat`** → use the buttons.
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/zamdevio/vidagent)
+[![PowerShell](https://img.shields.io/badge/powershell-5.1%2B-blueviolet)](https://github.com/zamdevio/vidagent)
+[![GitHub last commit](https://img.shields.io/github/last-commit/zamdevio/vidagent)](https://github.com/zamdevio/vidagent/commits)
+[![GitHub repo size](https://img.shields.io/github/repo-size/zamdevio/vidagent)](https://github.com/zamdevio/vidagent)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/zamdevio/vidagent/pulls)
 
+[Quick start](#-quick-start) · [The 9+1 buttons](#-the-launcher) · [Examples](docs/examples.md) · [Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md)
+
+</div>
+
+---
+
+## What is this?
+
+A one-folder toolkit that wires **your own free LLM lane** (ocproxy → freeai.com tokens) into
+**OpenCode V2** and points it at **local MCP video-editing servers**. The result: you talk,
+the agent edits real video files with FFmpeg + code-drawn motion graphics — exactly the
+"agent-edited video" workflow, without any subscription.
+
+| Layer | Tool | Cost |
+|---|---|---|
+| LLM brain | your ocproxy → freeai.com tokens | free (yours) |
+| Agent harness | **OpenCode V2** — TUI / Web UI / Desktop | free |
+| Editing engine | **Cuthol**, **agentcut**, **Kinocut** (+ optional **YABBE**) MCP servers | free, local |
+| Media plumbing | **ffmpeg** + optional local speech (Parakeet) | free, local |
+
+> The MCP servers are local FFmpeg wrappers. They never touch the network, never see your
+> tokens, and don't care which model drives them.
+
+## 🚀 Quick start
+
+```text
+1. Download / clone this folder into  C:\Users\<you>\Documents\vidagent
+2. Double-click  setup.bat            → pick components in the GUI (no terminal needed)
+3. Paste your ocproxy URL + token when asked
+4. Double-click  launcher.bat         → 10 buttons, everything from here
 ```
-1  Run setup / repair        6  Health check (doctor)
-2  agentcut Studio           7  Uninstall / clean up
-3  OpenCode TUI (tab)        8  Open config folder
-4  OpenCode Web UI           9  How-to + example prompts
-5  OpenCode Desktop app
+
+First run downloads tools (~5–15 min). Re-running `setup.bat` at any time is a **repair** —
+it verifies everything and only fixes what's missing or broken.
+
+## 🔘 The launcher
+
+| # | Button | What it does |
+|---|--------|--------------|
+| 1 | Run setup / repair | Headless component chooser → live install log after Continue |
+| 2 | agentcut Studio | Visual timeline in your browser (review window) |
+| 3 | OpenCode TUI | Full-screen terminal agent |
+| 4 | OpenCode Web UI | Agent in your browser (one-time pair link) |
+| 5 | OpenCode Desktop | Native GUI app |
+| 6 | Health check (doctor) | Verifies tools, config, MCP servers |
+| 7 | Uninstall / clean up | Smart picker — only shows what's actually installed |
+| 8 | Open config folder | ocproxy creds, MCP servers |
+| 9 | How-to + examples | Beginner guide + graded prompts |
+| 10 | Update tools | Pull latest upstream cuthol / agentcut / OpenCode / kinocut |
+
+## ✨ Design highlights
+
+- **Headless GUI phases** — setup & uninstall show only their GUI; the log terminal appears
+  only after you click Continue. No blank/black windows behind forms.
+- **Manifest-driven** — `config/components.psd1` is the single source of truth. The chooser,
+  installer, doctor, config writer and uninstaller all read it. Add a component = one entry.
+- **Self-healing installs** — every step verifies (`--version`) before acting; partial
+  installs get repaired, not skipped. V1→V2 OpenCode upgrades are handled.
+- **Windows-native fixes built in** — npm `allow-scripts`, `.ps1`-shim file associations,
+  PATH staleness, Windows Terminal pseudo-consoles, registry uninstaller fallback.
+- **Upstream-update friendly** — no brittle version pins (kinocut rides `uvx` latest),
+  `update.ps1` refreshes everything, latest-NPM installs.
+
+## 📚 Docs
+
+| Doc | Read it when… |
+|---|---|
+| [`docs/how-to-use.md`](docs/how-to-use.md) | you (or your friend) have never touched a terminal |
+| [`docs/examples.md`](docs/examples.md) | you want copy-paste prompts, from easy trims to heavy pipelines |
+| [`docs/architecture.md`](docs/architecture.md) | you want the repo map, data flow and design decisions |
+| [`docs/troubleshooting.md`](docs/troubleshooting.md) | something breaks — every bug we hit is documented |
+| [`docs/about.md`](docs/about.md) | you want the story behind the project |
+
+## 🔁 Share with a friend
+
+```powershell
+powershell -File scripts\sync-to-usb.ps1 E:
 ```
+Copies the repo to a USB stick **without your token**. Friend pastes into their
+`Documents`, runs `setup.bat`, enters their own token.
 
-Buttons open as **tabs** in Windows Terminal (no window spam).
+## 🧩 Add your own component
 
-## What you get
-- OpenCode **V2** (`@opencode/cli`) with automatic V1→V2 upgrade and repair chain
-- MCP servers wired into OpenCode: **Cuthol** (core), **agentcut** (visual timeline),
-  **Kinocut** (87 guardrailed tools), optional **YABBE** (heavy editing via Docker)
-- Self-healing installs: re-running setup repairs only what's missing
-- Manifest-driven: add a component by editing one file (`config/components.psd1`)
+Everything reads `config/components.psd1` — add an entry with its install kind
+(`tool` / `npm` / `opencode` / `uvx` / `docker` / `desktop` / `speech`), verify args and
+MCP command, and the chooser, installer, config writer, doctor and uninstaller all pick it
+up. See [architecture](docs/architecture.md#how-to-add-a-component-example-adding-revideo).
 
-## Repo layout
-```
-setup.bat / launcher.bat / uninstall.bat   double-click entrypoints (root)
-core/            setup.ps1, uninstall.ps1, doctor.ps1  (the engine)
-core/lib/        common, tools, config, gui, terminal  (shared library)
-apps/            launcher.ps1 (GUI hub)
-config/          components.psd1 (manifest), opencode.json.template
-docs/            architecture, how-to-use, examples, troubleshooting, quickstart
-scripts/         sync-to-usb.ps1 (share with a friend, token-free)
-```
+## ⚠️ Honest limits
 
-## Docs
-- **`docs/how-to-use.md`** - beginner guide (for non-terminal users)
-- **`docs/examples.md`** - graded prompts: easy trims → heavy full pipelines
-- **`docs/architecture.md`** - how it all fits together, design decisions
-- **`docs/troubleshooting.md`** - every bug we hit + fixes
+- No cloud text-to-video (Sora/Veo style) — that's paid APIs. This stack **edits real
+  footage** and generates **code-drawn motion graphics**.
+- Roto/tracking on free local tools is decent, not After-Effects tier.
+- Motion graphics render frame-by-frame — complex 60s animations take minutes of CPU.
+- Output quality tracks your model — the guardrailed tools compensate a lot.
 
-## Requirements
-- Windows 10/11 (no WSL needed)
-- Internet for first-run downloads only
-- ~4 GB disk
-- Your own ocproxy endpoint + freeai.com token (never committed - see `.gitignore`)
+## 📄 License
 
-## License
-MIT. Bundled tools (OpenCode, Cuthol, agentcut, Kinocut, ffmpeg, uv) keep their own licenses.
+[MIT](LICENSE). Bundled tools (OpenCode, Cuthol, agentcut, Kinocut, ffmpeg, uv, YABBE)
+keep their own licenses.
+
+<div align="center">
+<sub>Built for people who'd rather double-click than type. 🖱️</sub>
+</div>

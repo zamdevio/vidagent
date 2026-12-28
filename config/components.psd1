@@ -31,8 +31,8 @@
         @{ id = 'agentcut'; label = 'agentcut - visual timeline studio'; kind = 'npm'; pkg = 'agentcut'; default = $true
            mcp = @{ command = @('cmd', '/c', 'agentcut', 'mcp') } }
         @{ id = 'kinocut';  label = 'Kinocut - 87 guardrailed editing tools'; kind = 'uvx'; default = $true
-           verify = @{ exe = 'uvx'; args = @('--from', 'kinocut==2.4.0', 'kino', '--version') }
-           mcp = @{ command = @('uvx', '--from', 'kinocut==2.4.0', 'kino', '--mcp') } }
+           verify = @{ exe = 'uvx'; args = @('--from', 'kinocut', 'kino', '--version') }
+           mcp = @{ command = @('uvx', '--from', 'kinocut', 'kino', '--mcp') } }
         @{ id = 'yabbe';    label = 'YABBE - heavy editor (auto-installs Docker Desktop if missing)'; kind = 'docker'
            image = 'ghcr.io/natyavidhan/yabbe'; container = 'yabbe'; port = '8000:8000'; volume = 'yabbe-data'
            dockerWinget = 'Docker.DockerDesktop'

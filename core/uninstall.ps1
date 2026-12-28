@@ -1,4 +1,6 @@
-# core/uninstall.ps1 - vidagent uninstaller (manifest-driven, checkbox GUI, confirmations).
+# core/uninstall.ps1 - vidagent uninstaller (manifest-driven, confirmations).
+# Phase 2: runs in a visible console with -ChoicesFile (written by apps\select-uninstall.ps1).
+param([string]$ChoicesFile)
 $ErrorActionPreference = "Continue"
 try { $host.UI.RawUI.WindowTitle = "vidagent uninstall" } catch {}
 $ROOT = Split-Path -Parent $PSScriptRoot   # core/ -> repo root (BEFORE lib load)
@@ -15,42 +17,25 @@ Set-Location $env:TEMP
 $M = Import-PowerShellDataFile (Join-Path $ROOT "config\components.psd1")
 if (-not $M) { Write-Host "FATAL: could not read config\components.psd1" -ForegroundColor Red; exit 1 }
 
-# ---- presence detection: only offer what's actually on this PC
-function Test-ItemPresent($e) {
-    if ($e.paths) {
-        $any = @($e.paths | ForEach-Object { Test-Path (Expand-Home $_) }) -contains $true
-        if ($any) { return $true }
+# ---- selections: from -ChoicesFile (headless phase 1) or inline chooser fallback
+$chosen = $null
+if ($ChoicesFile -and (Test-Path $ChoicesFile)) {
+    $chosen = @{}
+    $raw = Get-Content $ChoicesFile -Raw | ConvertFrom-Json
+    foreach ($e in @($M.apps) + @($M.data)) {
+        $prop = $raw.PSObject.Properties[$e.id]
+        if ($prop) { $chosen[$e.id] = [bool]$prop.Value }
     }
-    if ($e.checkCmd -and (Test-Cmd $e.checkCmd)) { return $true }
-    switch ($e.kind) {
-        'occli' {
-            return (Test-Cmd opencode) -or (Test-Path "$env:LOCALAPPDATA\opencode-cli")
-        }
-        'nsis' {
-            return ($null -ne (Find-DesktopApp))
-        }
-        'docker-remove' {
-            if (-not (Test-Cmd docker)) { return $false }
-            return ((docker ps -a --filter "name=$($e.container)" --format "{{.Names}}" 2>$null) -contains $e.container)
-        }
-        'npm-uninstall' { return [bool](Test-Cmd $e.pkg) }
-        'uv-cache'      { return [bool](Test-Cmd uv) }
-        'uv-remove'     { return [bool](Test-Cmd uv) -or (Test-Path (Expand-Home '~\.local\bin\uv.exe')) }
-        default         { return ($e.checkCmd -or $e.paths) }
+} else {
+    # direct console run: chooser inline (console shows a note while the GUI is up)
+    $items = @()
+    foreach ($e in @($M.apps) + @($M.data)) {
+        $present = Test-ItemPresent $e
+        $items += @{ id = $e.id; label = $e.label; default = $present; enabled = $present }
     }
+    Write-Host "A picker window is opening - make your choices there." -ForegroundColor Cyan
+    $chosen = Show-ComponentChooser $items "vidagent uninstall - choose what to remove" "Detected items are pre-checked. Undetected ones show as not available:"
 }
-
-# ---- selection GUI (detected items pre-checked; undetected shown disabled)
-$items = @()
-foreach ($e in @($M.apps) + @($M.data)) {
-    $present = Test-ItemPresent $e
-    $items += @{ id = $e.id; label = $e.label; default = $present; enabled = $present }
-}
-
-$hid = Hide-MyConsole   # real conhost: hide behind the chooser
-if (-not $hid) { Write-Host "A picker window is opening - make your choices there. This tab shows the removal log after you continue." -ForegroundColor Cyan }
-$chosen = Show-ComponentChooser $items "vidagent uninstall - choose what to remove" "Detected items are pre-checked. Undetected ones show as not available:"
-Show-MyConsole   # bring the log console back for the removal run
 if ($null -eq $chosen) { Write-Host "Cancelled."; exit 0 }
 
 $sel = @{}
