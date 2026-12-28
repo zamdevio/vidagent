@@ -10,8 +10,11 @@ setup steps.
 
 **vidagent removes all three.**
 
-- The brain is *your* model — OpenCode pointed at your own ocproxy/freeai lane. Your tokens,
-  your rates (free), your rules.
+- The brain is *your* model — OpenCode pointed at your own proxy lane. Your tokens,
+  your rates (free), your rules. The recommended hub is [**ocproxy**](https://theocproxy.pages.dev):
+  a local proxy you run yourself that OpenCode connects to, and which routes to **multiple
+  upstreams** — including OpenCode's own **free-lane** (free model access, documented in
+  ocproxy's repo). Swap upstreams anytime without touching the agent config.
 - The harness is OpenCode V2 — open source, three interfaces (TUI, Web, Desktop).
 - The hands are local MCP servers (Cuthol, agentcut, Kinocut, YABBE) — Apache/MIT-licensed
   FFmpeg wrappers that run 100% on your machine.

@@ -54,13 +54,13 @@
            paths = @('~\AppData\Local\cuthol', '~\.cache\cuthol') }
         @{ id = 'yabbe';    label = 'YABBE (Docker container + volume)'; kind = 'docker-remove'
            container = 'yabbe'; volume = 'yabbe-data' }
-        @{ id = 'ffmpeg';   label = 'ffmpeg'; kind = 'winget-uninstall'; winget = 'Gyan.FFmpeg'; checkCmd = 'ffmpeg'
+        @{ id = 'ffmpeg';   label = 'ffmpeg'; kind = 'winget-uninstall'; winget = 'Gyan.FFmpeg'; checkCmd = 'ffmpeg'; regMatch = 'FFmpeg'
            paths = @('~\AppData\Local\ffmpeg') }
         @{ id = 'uvtool';   label = 'uv'; kind = 'uv-remove'; winget = 'astral-sh.uv'; checkCmd = 'uv' }
         @{ id = 'node';     label = 'Node.js (WARNING: other apps may need it!)'; kind = 'winget-uninstall'
-           winget = 'OpenJS.NodeJS.LTS'; checkCmd = 'node'; confirm = $true }
+           winget = 'OpenJS.NodeJS.LTS'; checkCmd = 'node'; regMatch = 'Node.js'; confirm = $true }
         @{ id = 'dockerapp'; label = 'Docker Desktop (if setup installed it for YABBE)'; kind = 'winget-uninstall'
-           winget = 'Docker.DockerDesktop'; checkCmd = 'docker'; confirm = $true }
+           winget = 'Docker.DockerDesktop'; checkCmd = 'docker'; regMatch = 'Docker Desktop'; confirm = $true }
     )
 
     # uninstaller: data/settings (safe to remove, but they hold YOUR stuff)

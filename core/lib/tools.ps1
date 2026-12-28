@@ -170,12 +170,21 @@ function Get-CutholMcpCommand {
 
 # Is an uninstallable item (manifest apps/data entry) present on this PC?
 # Used by the uninstall picker (only offer what exists) and the removal loop (skip guard).
+# Probes: explicit paths -> command -> registry uninstall entry. Anything else: NOT present.
 function Test-ItemPresent($e) {
     if ($e.paths) {
         $any = @($e.paths | ForEach-Object { Test-Path (Expand-Home $_) }) -contains $true
         if ($any) { return $true }
     }
     if ($e.checkCmd -and (Test-Cmd $e.checkCmd)) { return $true }
+    if ($e.regMatch) {
+        $found = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+                               'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+                               'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+                 ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } |
+                 Where-Object { $_.DisplayName -like "*$($e.regMatch)*" }
+        if ($found) { return $true }
+    }
     switch ($e.kind) {
         'occli' {
             return (Test-Cmd opencode) -or (Test-Path "$env:LOCALAPPDATA\opencode-cli")
@@ -190,6 +199,6 @@ function Test-ItemPresent($e) {
         'npm-uninstall' { return [bool](Test-Cmd $e.pkg) }
         'uv-cache'      { return [bool](Test-Cmd uv) }
         'uv-remove'     { return [bool](Test-Cmd uv) -or (Test-Path (Expand-Home '~\.local\bin\uv.exe')) }
-        default         { return ($e.checkCmd -or $e.paths) }
+        default         { return $false }   # no probe matched = NOT installed (was: truthy-array bug)
     }
 }

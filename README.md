@@ -28,10 +28,15 @@ the agent edits real video files with FFmpeg + code-drawn motion graphics — ex
 
 | Layer | Tool | Cost |
 |---|---|---|
-| LLM brain | your ocproxy → freeai.com tokens | free (yours) |
+| LLM brain | [**ocproxy**](https://theocproxy.pages.dev) → your upstreams (incl. OpenCode free-lane) | free (yours) |
 | Agent harness | **OpenCode V2** — TUI / Web UI / Desktop | free |
 | Editing engine | **Cuthol**, **agentcut**, **Kinocut** (+ optional **YABBE**) MCP servers | free, local |
 | Media plumbing | **ffmpeg** + optional local speech (Parakeet) | free, local |
+
+> **What's ocproxy?** A local proxy hub *you* run: OpenCode talks to it, and it routes to
+> multiple upstream providers — including **OpenCode's free-lane** (yes, free coding-model
+> access; ocproxy's README documents the free-lane setup). One endpoint, many backends,
+> zero subscription. → <https://theocproxy.pages.dev>
 
 > The MCP servers are local FFmpeg wrappers. They never touch the network, never see your
 > tokens, and don't care which model drives them.

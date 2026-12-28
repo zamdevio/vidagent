@@ -125,6 +125,17 @@ foreach ($e in $sel.Values) {
             Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs" `
                 -Recurse -Filter "*.lnk" -ErrorAction SilentlyContinue |
                 Where-Object Name -like "*$appMatch*" | Remove-Item -Force -ErrorAction SilentlyContinue
+            # sweep leftover registry uninstall entries (e.g. OpenCode desktop leaves one behind)
+            Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+                          'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+                          'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+                ForEach-Object {
+                    $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+                    if ($p -and $p.DisplayName -like "*$appMatch*") {
+                        Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue
+                        Ok "registry entry swept: $($p.DisplayName)"
+                    }
+                }
             if (-not (Find-DesktopApp)) { Ok "verified: app removed" }
             else { Warn "STILL present - remove via Windows Settings > Apps" }
         }
