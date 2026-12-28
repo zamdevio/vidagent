@@ -21,24 +21,22 @@ function Save-OCConfig($cfg) {
 }
 
 # $mcpSpecs: array of @{ id; command; env } - built from components.psd1 for KEPT components.
-# Removes V1-style mcp.<name> entries and servers not in the kept list (self-heal).
+# Rebuilds the servers object instead of Remove() (PS 5.1 Remove can throw on JSON objects).
 function Update-OCMcp($cfg, $mcpSpecs) {
     if (-not $cfg.mcp) { $cfg | Add-Member -NotePropertyName mcp -NotePropertyValue ([pscustomobject]@{}) -Force }
 
-    # remove V1-style direct entries (V2 wants mcp.servers.<name>)
-    foreach ($n in @("cuthol", "agentcut", "kinocut", "yabbe")) {
-        $prop = $cfg.mcp.PSObject.Properties[$n]
-        if ($prop) { $cfg.mcp.PSObject.Properties.Remove($n) }
-    }
     if (-not $cfg.mcp.PSObject.Properties["servers"]) {
         $cfg.mcp | Add-Member -NotePropertyName servers -NotePropertyValue ([pscustomobject]@{}) -Force
     }
     $servers = $cfg.mcp.servers
 
-    # drop servers that are no longer selected
+    # REBUILD: keep only the entries we want (drops V1-style strays + unselected servers)
     $keptIds = @($mcpSpecs | ForEach-Object id)
-    foreach ($existing in @($servers.PSObject.Properties.Name)) {
-        if ($keptIds -notcontains $existing) { $servers.PSObject.Properties.Remove($existing) }
+    $newServers = [pscustomobject]@{}
+    foreach ($n in @($servers.PSObject.Properties.Name)) {
+        if ($keptIds -contains $n) {
+            $newServers | Add-Member -NotePropertyName $n -NotePropertyValue ($servers.PSObject.Properties[$n].Value) -Force
+        }
     }
 
     foreach ($spec in $mcpSpecs) {
@@ -48,8 +46,9 @@ function Update-OCMcp($cfg, $mcpSpecs) {
             foreach ($k in $spec.env.Keys) { $envObj | Add-Member -NotePropertyName $k -NotePropertyValue $spec.env[$k] -Force }
             $entry | Add-Member -NotePropertyName environment -NotePropertyValue $envObj -Force
         }
-        $servers | Add-Member -NotePropertyName $spec.id -NotePropertyValue $entry -Force
+        $newServers | Add-Member -NotePropertyName $spec.id -NotePropertyValue $entry -Force
     }
+    $cfg.mcp | Add-Member -NotePropertyName servers -NotePropertyValue $newServers -Force
     return $cfg
 }
 

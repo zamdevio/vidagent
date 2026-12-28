@@ -7,7 +7,7 @@ No terminal skills needed. If you can double-click, you can use this.
 2. Double-click **`setup.bat`**.
 3. A window asks which optional components you want. If unsure: keep the pre-checked
    ones (agentcut + Kinocut) and click **Continue**.
-4. When it asks for **ocproxy base URL**, paste yours (example: `http://127.0.0.1:8080/v1`). New to ocproxy? See https://theocproxy.pages.dev - a local proxy hub that routes to multiple upstreams, including OpenCode's free-lane
+4. When it asks for the **LLM API base URL**, paste yours - either your ocproxy URL (`http://127.0.0.1:7410/v1`) or a provider's direct URL. New to ocproxy? It's a local proxy hub that routes your clients to multiple upstreams (including OpenCode's free-lane): https://theocproxy.pages.dev - full guide in `docs\ocproxy.md`.
    and your **freeai.com token**. (Press Enter to skip and add later.)
 5. Wait until it prints **ALL GOOD**. First run downloads tools - 5 to 15 minutes.
 

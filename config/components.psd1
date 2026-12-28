@@ -40,6 +40,7 @@
                    env = @{ YABBE_URL = 'http://localhost:8000' } } }
         @{ id = 'desktop';  label = 'OpenCode Desktop app (GUI)'; kind = 'desktop'
            url = 'https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-win-x64.exe' }
+        @{ id = 'ocproxy';  label = 'ocproxy - local proxy hub (multi-client + OpenCode free-lane)'; kind = 'ocproxy' }
     )
 
     # uninstaller: apps/tools (checkCmd = quick presence probe for the GUI)
@@ -62,6 +63,7 @@
            winget = 'OpenJS.NodeJS.LTS'; checkCmd = 'node'; regMatch = 'Node.js'; confirm = $true }
         @{ id = 'dockerapp'; label = 'Docker Desktop (if setup installed it for YABBE)'; kind = 'winget-uninstall'
            winget = 'Docker.DockerDesktop'; checkCmd = 'docker'; regMatch = 'Docker Desktop'; confirm = $true }
+        @{ id = 'ocproxy';  label = 'ocproxy (local proxy hub)'; kind = 'ocproxy'; checkCmd = 'ocproxy' }
     )
 
     # uninstaller: data/settings (safe to remove, but they hold YOUR stuff)

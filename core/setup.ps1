@@ -1,7 +1,8 @@
 # core/setup.ps1 - vidagent installer/repairer (manifest-driven).
 # Phase 2: runs in a visible console with -ChoicesFile (written by apps\select-setup.ps1).
 # Re-running = repair. Use -All to install everything without the chooser.
-param([switch]$All, [string]$ChoicesFile)
+# Use -Force (or the chooser's force checkbox) to REINSTALL even healthy components.
+param([switch]$All, [string]$ChoicesFile, [switch]$Force)
 $ErrorActionPreference = "Continue"
 try { $host.UI.RawUI.WindowTitle = "vidagent setup" } catch {}
 $ROOT = Split-Path -Parent $PSScriptRoot   # core/ -> repo root (BEFORE lib load)
@@ -28,6 +29,8 @@ if ($ChoicesFile -and (Test-Path $ChoicesFile)) {
         $prop = $raw.PSObject.Properties[$o.id]
         if ($prop) { $C[$o.id] = [bool]$prop.Value }
     }
+    $forceProp = $raw.PSObject.Properties['__force']
+    if ($forceProp -and $forceProp.Value) { $Force = $true }
 } elseif ($All) {
     foreach ($o in $M.optional) { $C[$o.id] = $true }
 } else {
@@ -42,6 +45,14 @@ if ($ChoicesFile -and (Test-Path $ChoicesFile)) {
     foreach ($o in $M.optional) { $C[$o.id] = [bool]$chosen[$o.id] }
 }
 
+if ($Force) {
+    Write-Host "" 
+    Write-Host "FORCE REINSTALL mode: healthy components will be reinstalled anyway." -ForegroundColor Yellow
+    if (-not (Show-ConfirmYes "Force reinstall will re-download and reinstall everything you selected.`n`nExisting installs are replaced in place. Continue?" "Force reinstall")) {
+        Write-Host "Cancelled."; exit 0
+    }
+}
+
 # ---- 0. PATH self-heal
 Step "0. PATH self-heal"
 Refresh-Path
@@ -54,15 +65,16 @@ foreach ($comp in $M.core) {
     if ($comp.kind -eq 'tool') {
         Step $comp.label
         $specs = @($comp.installers | ForEach-Object { [pscustomobject]@{ type = $_.type; id = $_.id } })
-        $null = Ensure-Tool $comp.id $comp.verifyArgs $specs
+        $null = Ensure-Tool $comp.id $comp.verifyArgs $specs $Force
     }
     elseif ($comp.kind -eq 'opencode') {
         Step $comp.label
+        if ($Force) { Info "FORCE requested - running the full V2 repair chain..." }
         $null = Ensure-OpenCodeV2
     }
     elseif ($comp.kind -eq 'npm') {
         Step $comp.label
-        $null = Ensure-NpmTool $comp.id $comp.pkg $comp.setupArgs
+        $null = Ensure-NpmTool $comp.id $comp.pkg $comp.setupArgs $Force
     }
 }
 
@@ -74,16 +86,37 @@ foreach ($o in $M.optional) {
         'speech' {
             Step $o.label
             Info "setting up parakeet engine (one-time download - progress below, be patient)..."
+            $tmp = Join-Path $env:TEMP "vidagent-speech-out.txt"
             try {
                 cuthol setup --local-speech --engine parakeet --apply 2>&1 |
-                    ForEach-Object { Write-Host "      $_" -ForegroundColor DarkGray }
+                    Tee-Object -FilePath $tmp |
+                    ForEach-Object {
+                        $t = ($_ -replace "`r", " ").Trim()
+                        if ($t -and $t.Length -le 160 -and $t -notmatch '^[\|/\\\- ]+$') {
+                            Write-Host "      $t" -ForegroundColor DarkGray
+                        }
+                    }
                 if ($LASTEXITCODE -eq 0) { Ok "local speech (parakeet) ready" }
-                else { Warn "local speech exited with code $LASTEXITCODE - re-run to retry" }
+                else {
+                    # parse cuthol's JSON envelope for a human-readable reason
+                    $reason = $null; $fix = $null
+                    try {
+                        $txt = Get-Content $tmp -Raw
+                        $j = [regex]::Matches($txt, '\{[\s\S]*?\}') | ForEach-Object Value |
+                             ForEach-Object { try { ($_ | ConvertFrom-Json) } catch { $null } } |
+                             Where-Object { $_ -and $_.ok -eq $false } | Select-Object -First 1
+                        if ($j -and $j.diagnostic) { $reason = $j.diagnostic.what; $fix = $j.diagnostic.suggestion }
+                    } catch {}
+                    if ($reason) {
+                        Warn "local speech failed: $reason"
+                        if ($fix) { Write-Host "      fix: $fix" -ForegroundColor Yellow }
+                    } else { Warn "local speech exited with code $LASTEXITCODE - re-run to retry" }
+                }
             } catch { Warn "local speech failed (optional) - re-run to retry" }
         }
         'npm' {
             Step $o.label
-            $null = Ensure-NpmTool $o.id $o.pkg $null
+            $null = Ensure-NpmTool $o.id $o.pkg $null $Force
         }
         'uvx' {
             Step $o.label
@@ -121,14 +154,76 @@ foreach ($o in $M.optional) {
         'desktop' {
             Step $o.label
             $desk = Find-DesktopApp
-            if ($desk) { Set-Status $o.id "ok" $desk }
-            else {
+            if ($desk -and -not $Force) {
+                Set-Status $o.id "ok" $desk
+            } else {
                 try {
+                    Info "downloading + installing Desktop app SILENTLY (no installer window)..."
                     $installer = "$env:TEMP\opencode-desktop-setup.exe"
                     Invoke-WebRequest $o.url -OutFile $installer -UseBasicParsing
-                    Start-Process $installer   # NON-BLOCKING: script continues while user clicks through
-                    Set-Status $o.id "fixed" "installer launched - click through it, then launcher button 5"
-                } catch { Set-Status $o.id "warn" "download failed (optional) - TUI/Web UI still work" }
+                    Start-Process $installer -ArgumentList "/S" -Wait   # Tauri/NSIS silent, per-user, no admin
+                    $desk = Find-DesktopApp
+                    if ($desk) { Set-Status $o.id "fixed" $desk }
+                    else { Set-Status $o.id "warn" "silent install ran but app not detected - check launcher button 5" }
+                } catch { Set-Status $o.id "warn" "download/install failed (optional) - TUI/Web UI still work" }
+            }
+        }
+        'ocproxy' {
+            Step $o.label
+            $script:OcproxyWire = $null
+            if (Test-Cmd ocproxy) {
+                $v = try { (& ocproxy --version 2>$null | Out-String).Trim() } catch { "installed" }
+                Set-Status $o.id "ok" $v
+            } else {
+                Info "installing ocproxy release binary (no Bun needed)..."
+                try {
+                    $install = irm https://raw.githubusercontent.com/zamdevio/ocproxy/main/scripts/install.ps1
+                    & ([scriptblock]::Create($install)) -Yes 2>&1 | ForEach-Object {
+                        $t = ($_ -replace "`r", " ").Trim()
+                        if ($t) { Write-Host "      $t" -ForegroundColor DarkGray }
+                    }
+                    Refresh-Path
+                } catch { Warn "install.ps1 failed - will try npm (needs Bun)" }
+                if (-not (Test-Cmd ocproxy)) {
+                    try { npm install -g "@zamdevio/ocproxy" 2>&1 | Out-Null; Refresh-Path } catch {}
+                }
+            }
+            if (Test-Cmd ocproxy) {
+                try {
+                    $st = (& ocproxy service start 2>&1 | Out-String)
+                    $urlLine = ($st -split "`r?`n" | Where-Object { $_ -match 'http://127\.0\.0\.1' } | Select-Object -First 1)
+                    if ($urlLine) { Ok ($urlLine.Trim()) } else { Info "service start done" }
+                } catch { Warn "service start failed - run 'ocproxy service start' manually" }
+                $freeai = Read-Host "freeai.com API key (auto-creates ocproxy upstream + OpenCode client token - Enter to skip)"
+                if ($freeai) {
+                    try {
+                        $up = (& ocproxy upstream add freeai --type openai --base-url https://freeai.com/v1 --api-key $freeai --json 2>&1 | Out-String)
+                        if (-not (($up -match '"ok"\s*:\s*true') -or ($LASTEXITCODE -eq 0))) { throw ($up.Trim()) }
+                        $secret = [guid]::NewGuid().ToString("N")
+                        $tk = (& ocproxy token add vidagent-opencode $secret --upstream freeai --protocol openai --json 2>&1 | Out-String)
+                        if (-not (($tk -match '"ok"\s*:\s*true') -or ($LASTEXITCODE -eq 0))) { throw ($tk.Trim()) }
+                        $script:OcproxyWire = @{ url = "http://127.0.0.1:7410/v1"; key = $secret }
+                        Ok "ocproxy upstream 'freeai' + client token 'vidagent-opencode' created"
+                        Write-Host "      OpenCode will point at http://127.0.0.1:7410/v1 (client key auto-set)" -ForegroundColor DarkGray
+                        Write-Host "      free-lane later: ocproxy upstream add go --type opencode-go --api-key <oc_sk_...>" -ForegroundColor DarkGray
+                    } catch {
+                        Warn "auto-wire failed: $($_.Exception.Message)"
+                        Write-Host "      wire it in the dashboard (button 11) or see docs\ocproxy.md" -ForegroundColor Yellow
+                    }
+                } else {
+                    Write-Host "      wire upstreams/tokens later in the dashboard (button 11) or docs\ocproxy.md" -ForegroundColor DarkGray
+                }
+                try {
+                    $pair = (& ocproxy pair start 2>&1 | Out-String)
+                    $m = [regex]::Match($pair, 'https?://\S+')
+                    if ($m.Success) {
+                        $link = $m.Value.Trim('.', ' ', '"')
+                        try { Start-Process $link; Ok "dashboard opened: $link" }
+                        catch { Ok "dashboard link: $link" }
+                    } else { Info "pair link not shown - open http://127.0.0.1:7410 or run 'ocproxy pair start'" }
+                } catch { Info "pair skipped - open http://127.0.0.1:7410" }
+            } else {
+                Set-Status $o.id "fail" "could not install - re-run to retry (or npm i -g @zamdevio/ocproxy)"
             }
         }
     }
@@ -154,12 +249,24 @@ foreach ($comp in @($M.core) + @($M.optional | Where-Object { $C[$_.id] })) {
 }
 $cfg = Update-OCMcp $cfg $mcpSpecs
 
-# ocproxy provider: non-blocking; keeps existing when you press Enter
-$ocproxyUrl = Read-Host "ocproxy base URL (Enter to keep existing/skip)"
-if ($ocproxyUrl) {
-    $k = Read-Host "freeai.com token (Enter to keep existing)"
-    $cfg = Set-OCProvider $cfg $ocproxyUrl $k
-    if (Test-OCProxy $ocproxyUrl $k) { Ok "ocproxy reachable" } else { Warn "ocproxy not reachable now - edit config later" }
+# provider wiring: ocproxy auto-wire takes priority, then manual URL, then keep existing
+if ($script:OcproxyWire) {
+    $ans = Read-Host "Provider: press Enter to use ocproxy ($($script:OcproxyWire.url)), or type another base URL (Enter to keep existing/skip)"
+    if ($ans) {
+        $k = Read-Host "API key for that URL (Enter to keep existing)"
+        $cfg = Set-OCProvider $cfg $ans $k
+        if (Test-OCProxy $ans $k) { Ok "provider reachable" } else { Warn "provider not reachable now - edit config later" }
+    } else {
+        $cfg = Set-OCProvider $cfg $script:OcproxyWire.url $script:OcproxyWire.key
+        Ok "OpenCode wired to ocproxy (client key auto-configured)"
+    }
+} else {
+    $ocproxyUrl = Read-Host "LLM API base URL (ocproxy http://127.0.0.1:7410/v1, or your provider's direct URL - Enter to keep existing/skip)"
+    if ($ocproxyUrl) {
+        $k = Read-Host "API key (Enter to keep existing)"
+        $cfg = Set-OCProvider $cfg $ocproxyUrl $k
+        if (Test-OCProxy $ocproxyUrl $k) { Ok "provider reachable" } else { Warn "provider not reachable now - edit config later" }
+    }
 }
 
 $null = Save-OCConfig $cfg

@@ -20,6 +20,7 @@ try {
     $items = foreach ($o in $M.optional) {
         @{ id = $o.id; label = $o.label; default = [bool]$o.default }
     }
+    $items += @{ id = '__force'; label = 'Force reinstall everything (ignore existing installs)'; default = $false }
     $coreLabels = ($M.core | ForEach-Object label) -join ', '
     $chosen = Show-ComponentChooser $items "vidagent setup - choose components" `
         "Required core (always installed): $coreLabels"

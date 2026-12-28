@@ -9,11 +9,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/zamdevio/vidagent)
 [![PowerShell](https://img.shields.io/badge/powershell-5.1%2B-blueviolet)](https://github.com/zamdevio/vidagent)
-[![GitHub last commit](https://img.shields.io/github/last-commit/zamdevio/vidagent)](https://github.com/zamdevio/vidagent/commits)
-[![GitHub repo size](https://img.shields.io/github/repo-size/zamdevio/vidagent)](https://github.com/zamdevio/vidagent)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/zamdevio/vidagent/pulls)
+[![ocproxy](https://img.shields.io/badge/ocproxy-local%20proxy%20hub-blue?logo=npm)](https://theocproxy.pages.dev)
+[![Powered by OpenCode](https://img.shields.io/badge/powered%20by-OpenCode%20V2-black?logo=github)](https://opencode.ai)
 
-[Quick start](#-quick-start) · [The 9+1 buttons](#-the-launcher) · [Examples](docs/examples.md) · [Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md)
+[Quick start](#-quick-start) · [The 11 buttons](#-the-launcher) · [ocproxy guide](docs/ocproxy.md) · [Examples](docs/examples.md) · [Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md)
 
 </div>
 
@@ -66,7 +65,8 @@ it verifies everything and only fixes what's missing or broken.
 | 7 | Uninstall / clean up | Smart picker — only shows what's actually installed |
 | 8 | Open config folder | ocproxy creds, MCP servers |
 | 9 | How-to + examples | Beginner guide + graded prompts |
-| 10 | Update tools | Pull latest upstream cuthol / agentcut / OpenCode / kinocut |
+| 10 | Update tools | Pull latest upstream cuthol / agentcut / OpenCode / kinocut / ocproxy |
+| 11 | ocproxy service + pair | Start ocproxy, open the dashboard (upstreams, tokens, requests) |
 
 ## ✨ Design highlights
 
@@ -89,6 +89,7 @@ it verifies everything and only fixes what's missing or broken.
 | [`docs/examples.md`](docs/examples.md) | you want copy-paste prompts, from easy trims to heavy pipelines |
 | [`docs/architecture.md`](docs/architecture.md) | you want the repo map, data flow and design decisions |
 | [`docs/troubleshooting.md`](docs/troubleshooting.md) | something breaks — every bug we hit is documented |
+| [`docs/ocproxy.md`](docs/ocproxy.md) | you want the multi-client setup: ocproxy + free-lane + Claude Code / Codex wiring |
 | [`docs/about.md`](docs/about.md) | you want the story behind the project |
 
 ## 🔁 Share with a friend

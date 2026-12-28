@@ -187,6 +187,17 @@ foreach ($e in $sel.Values) {
             if (Test-Path $u) { Remove-Item $u -Force -ErrorAction SilentlyContinue }
             Ok "uv removed"
         }
+        'ocproxy' {
+            try { ocproxy service stop 2>&1 | Out-Null } catch { Info "service not running" }
+            foreach ($p in @("$env:APPDATA\ocproxy", "$env:LOCALAPPDATA\ocproxy", "$env:USERPROFILE\.config\ocproxy")) {
+                if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue; Ok "removed $p" }
+            }
+            npm uninstall -g "@zamdevio/ocproxy" 2>$null | Out-Null
+            Remove-UserPathEntry "$env:LOCALAPPDATA\ocproxy"
+            Refresh-Path
+            if (Test-Cmd ocproxy) { Warn "ocproxy binary still found - check its install location" }
+            else { Ok "ocproxy removed" }
+        }
         default { Warn "unknown kind: $($e.kind)" }
     }
 }

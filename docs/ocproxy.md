@@ -1,0 +1,88 @@
+# ocproxy guide — one local port for every upstream
+
+[ocproxy](https://theocproxy.pages.dev) ([GitHub](https://github.com/zamdevio/ocproxy),
+npm: `@zamdevio/ocproxy`) is a **local proxy hub**: your AI clients talk to one local
+endpoint (`http://127.0.0.1:7410/v1`), and ocproxy routes each request to whichever
+upstream you configured — freeai.com, OpenCode's **free lane**, OpenCode Go/Console, or any
+OpenAI/Anthropic/Gemini-compatible provider.
+
+## Why you'd want it (and when you don't)
+
+| Setup | How it works | For you if… |
+|---|---|---|
+| **Direct** (default in vidagent) | OpenCode provider → your provider URL + API key | you only use OpenCode |
+| **Through ocproxy** | OpenCode / Claude Code / Codex → ocproxy → upstreams | you want **multiple clients** on the same lane, token rotation, the dashboard, or the free lane in clients that don't support it natively |
+
+vidagent works fully without ocproxy. Tick it in setup only for the multi-client story.
+
+## Install (what setup does)
+
+- Release binary via `install.ps1 -Yes` (no Bun needed) → `%LOCALAPPDATA%\ocproxy`, added to PATH
+- Fallback: `npm install -g @zamdevio/ocproxy` (needs Bun 1.1+)
+- Then: `ocproxy service start` (default port **7410**) and `ocproxy doctor`
+
+## Setup auto-wiring (when you tick ocproxy + paste a freeai key)
+
+```powershell
+# upstream = your freeai.com key
+ocproxy upstream add freeai --type openai --base-url https://freeai.com/v1 --api-key <KEY>
+# client token for OpenCode (vidagent generates the secret and wires OpenCode to it)
+ocproxy token add vidagent-opencode <secret> --upstream freeai --protocol openai
+```
+
+Result: OpenCode's provider becomes `http://127.0.0.1:7410/v1` with the generated client
+key — requests flow OpenCode → ocproxy → freeai.com.
+
+## Add the OpenCode free lane
+
+The free-lane upstream needs your OpenCode API key (from OpenCode's free-lane login):
+
+```powershell
+ocproxy upstream add go --type opencode-go --api-key oc_sk_...
+```
+
+Then any client with a token allowing `--upstream go` can use the free models —
+including Claude Code or Codex, which normally can't touch the free lane.
+
+## Other clients (Claude Code / Codex)
+
+Mint a client token, then point the client at ocproxy:
+
+```powershell
+ocproxy token add claude <secret> --upstream go --protocol anthropic
+ocproxy token add codex  <secret> --upstream go --protocol openai
+# client base URL: http://127.0.0.1:7410/v1  (API key = the client token secret)
+```
+
+vidagent's MCP servers stay wired to **OpenCode** regardless — but you can register the
+same MCP config in Claude Code / Codex (`~/.claude.json` / `~/.codex/config.toml`) if you
+want the editing tools there too.
+
+## Dashboard + pairing (launcher button 11)
+
+`vidagent ocproxy` button: starts the service, runs `ocproxy pair start`, opens the
+dashboard in your browser (fallback dialog with copy/open if it doesn't). From the
+dashboard: add/edit upstreams, mint tokens, inspect live requests, try a model.
+
+## Upgrades
+
+```powershell
+ocproxy upgrade          # check
+ocproxy upgrade --apply  # install newer release + restart the running service
+```
+
+Launcher button 10 (`Update tools`) runs this automatically and skips tools that are
+already current.
+
+## Uninstall
+
+Launcher button 7 → tick "ocproxy": stops the service, removes `%APPDATA%\ocproxy`,
+`%LOCALAPPDATA%\ocproxy` (binary + dashboard files), and the npm package if present.
+
+## Troubleshooting
+
+- Port busy: `ocproxy service start` names the holder; `ocproxy service start --yes`
+  stops an ocproxy process that holds it.
+- Config/secrets: `%APPDATA%\ocproxy` (`config.json`, `secrets.json`) — secrets never
+  leave the machine.
+- Doctor: `ocproxy doctor` checks environment, dirs, cloudflared/Tailscale presence.

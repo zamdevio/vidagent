@@ -37,15 +37,17 @@ function Invoke-Installer($spec) {
 }
 
 # Ensure a tool exists + works; try installers in order. Returns $true when ready.
-function Ensure-Tool($name, $verifyArgs, $installers) {
+# $Force = reinstall even when present (ignores the healthy skip).
+function Ensure-Tool($name, $verifyArgs, $installers, $force) {
     $c = Test-Cmd $name
-    if ($c) {
+    if ($c -and -not $force) {
         try {
             if ($verifyArgs) { & $c.Name $verifyArgs 2>$null | Out-Null }
             Set-Status $name "ok" "already installed"
             return $true
         } catch {}
     }
+    if ($force -and $c) { Info "FORCE reinstall requested - reinstalling $name..." }
     foreach ($spec in $installers) {
         try {
             Invoke-Installer $spec
@@ -58,10 +60,15 @@ function Ensure-Tool($name, $verifyArgs, $installers) {
     return $false
 }
 
-# npm global tool: installs/repairs even if shim exists but package is broken
-function Ensure-NpmTool($name, $pkg, $setupArgs) {
+# npm global tool: installs/repairs even if shim exists but package is broken.
+# $Force = reinstall even when healthy (also upgrades in place).
+function Ensure-NpmTool($name, $pkg, $setupArgs, $force) {
     $healthy = $false
     try { & $name --version 2>$null | Out-Null; $healthy = ($LASTEXITCODE -eq 0) } catch {}
+    if ($healthy -and $force) {
+        Info "FORCE reinstall requested - reinstalling $pkg..."
+        $healthy = $false
+    }
     if (-not $healthy) {
         Info "installing/repairing $pkg..."
         npm install -g $pkg 2>&1 | Out-Null
