@@ -104,10 +104,16 @@ foreach ($e in $sel.Values) {
                     }
                 }
             }
+            if ($exePath -and -not (Test-Path $exePath)) {
+                Info "uninstaller binary no longer exists - going straight to cleanup"
+                $exePath = $null
+            }
             if ($exePath) {
                 Info "running uninstaller: $exePath $($argList -join ' ')"
                 try { Start-Process -FilePath $exePath -ArgumentList $argList -Wait -ErrorAction Stop } catch { Warn "uninstaller exit: $($_.Exception.Message)" }
-            } else { Warn "no uninstaller found - falling back to direct cleanup" }
+            } elseif (-not $un) {
+                Warn "no uninstaller found - falling back to direct cleanup"
+            }
 
             # VERIFY - never just claim success
             if (Find-DesktopApp) {
