@@ -188,6 +188,13 @@ foreach ($e in $sel.Values) {
             if (Test-Path $u) { Remove-Item $u -Force -ErrorAction SilentlyContinue }
             Ok "uv removed"
         }
+        'codexdriver' {
+            npm uninstall -g "@openai/codex" 2>$null | Out-Null
+            [Environment]::SetEnvironmentVariable("OCPROXY_API_KEY", $null, "User")
+            Info "left $env:USERPROFILE\.codex\config.toml in place (manual cleanup if unwanted)"
+            Refresh-Path
+            if (Test-Cmd codex) { Warn "codex still found - check other installs" } else { Ok "codex driver + env removed" }
+        }
         'claudedriver' {
             npm uninstall -g "@anthropic-ai/claude-code" 2>$null | Out-Null
             [Environment]::SetEnvironmentVariable("ANTHROPIC_BASE_URL", $null, "User")

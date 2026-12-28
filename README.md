@@ -129,12 +129,15 @@ core\upgrade.ps1 -CheckOnly # just report
 Or launcher button 12. It reads the latest semver tag from GitHub, downloads the codeload
 zip, syncs it into the folder, and **preserves `config\opencode.json`** (your token).
 
-**Maintainer release flow:**
+**Maintainer release flow** (automated pipeline — CI parse-checks, zips, and publishes):
 ```bash
 # bump VERSION file, then:
-git commit -am "release v1.0.1" && git tag v1.0.1 && git push && git push origin v1.0.1
+git commit -am "release v1.0.2" && git tag v1.0.2 && git push && git push origin v1.0.2
 ```
-Every installed copy (your boy's PC included) picks it up via button 12 or `update.ps1`.
+The `release` workflow runs on every `v*` tag: parse-checks all scripts, builds
+`vidagent-vX.Y.Z.zip`, and publishes a GitHub Release with auto-generated notes. Users can
+then install from the Releases page **without git at all** — and existing installs upgrade
+themselves via button 12.
 
 ## 📄 License
 

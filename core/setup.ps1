@@ -161,7 +161,7 @@ foreach ($o in $M.optional) {
                 try {
                     Info "downloading + installing Desktop app SILENTLY (no installer window)..."
                     $installer = "$env:TEMP\opencode-desktop-setup.exe"
-                    Invoke-WebRequest $o.url -OutFile $installer -UseBasicParsing
+                    Invoke-VidDownload $o.url $installer "OpenCode Desktop installer"
                     Start-Process $installer -ArgumentList "/S" -Wait   # Tauri/NSIS silent, per-user, no admin
                     $desk = Find-DesktopApp
                     if ($desk) { Set-Status $o.id "fixed" $desk }
@@ -201,6 +201,55 @@ foreach ($o in $M.optional) {
                 } else { Warn "client token add failed: $($tk.Trim())" }
             } else {
                 Warn "ocproxy not installed - claude CLI installed but unwired. Tick 'ocproxy' too, then re-run setup."
+            }
+        }
+        'codexdriver' {
+            Step $o.label
+            # 1. Codex CLI (free install)
+            if (Test-Cmd codex) { Ok "codex CLI already present" }
+            else {
+                Info "installing Codex CLI (free install)..."
+                try { npm install -g "@openai/codex" 2>&1 | Out-Null; Refresh-Path } catch {}
+                if (Test-Cmd codex) { Ok "codex CLI installed" }
+                else { Set-Status $o.id "fail" "codex CLI install failed - re-run to retry"; continue }
+            }
+            # 2. wire to ocproxy via config.toml (openai-compatible; ocproxy will translate formats natively soon)
+            if (Test-Cmd ocproxy) {
+                $port = Get-OCProxyPort
+                $upList = Invoke-OCPlain @("upstream", "list")
+                $upName = "freeai"
+                if ($upList -match '(^|\s)freeai(\s|$)') { $upName = "freeai" }
+                elseif ($upList -match '(^|\s)go(\s|$)') { $upName = "go" }
+                else { Warn "no ocproxy upstream yet - add one first (freeai or go), then re-run setup" }
+                $secret = [guid]::NewGuid().ToString("N")
+                $tkArgs = @("token", "add", "codex-studio", $secret, "--upstream", $upName)
+                if (Test-OCFlag "token" "protocol") { $tkArgs += @("--protocol", "openai") }
+                $tk = Invoke-OCPlain $tkArgs
+                if (($tk -match '"ok"\s*:\s*true') -or ($LASTEXITCODE -eq 0) -or ($tk -match '\[ok\]')) {
+                    [Environment]::SetEnvironmentVariable("OCPROXY_API_KEY", $secret, "User")
+                    $codexDir = "$env:USERPROFILE\.codex"
+                    $toml = "$codexDir\config.toml"
+                    if (Test-Path $toml) {
+                        Warn "existing $toml found - NOT overwriting. Add manually:"
+                        Write-Host '      model_provider = "ocproxy"' -ForegroundColor Yellow
+                        Write-Host '      [model_providers.ocproxy]' -ForegroundColor Yellow
+                        Write-Host "      name = `"ocproxy`"; base_url = `"http://127.0.0.1:$port/v1`"; env_key = `"OCPROXY_API_KEY`"" -ForegroundColor Yellow
+                    } else {
+                        New-Item -ItemType Directory -Force -Path $codexDir | Out-Null
+                        @'
+model_provider = "ocproxy"
+
+[model_providers.ocproxy]
+name = "ocproxy"
+base_url = "http://127.0.0.1:PORT_PLACEHOLDER/v1"
+env_key = "OCPROXY_API_KEY"
+'@ -replace 'PORT_PLACEHOLDER', "$port" | Set-Content $toml -Encoding UTF8
+                        Ok "codex wired to ocproxy ($toml + OCPROXY_API_KEY env, upstream '$upName')"
+                        Write-Host "      restart terminals -> agentcut Studio chat works with codex (openai-compatible lane)" -ForegroundColor DarkGray
+                    }
+                } else { Warn "client token add failed: $($tk.Trim())" }
+            } else {
+                Warn "ocproxy not installed - codex CLI installed but unwired. Tick 'ocproxy' too, then re-run setup."
             }
         }
         'ocproxy' {

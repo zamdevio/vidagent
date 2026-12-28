@@ -1,0 +1,42 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse-check before shipping
+        shell: pwsh
+        run: |
+          $bad = 0
+          Get-ChildItem -Recurse -Include *.ps1 | ForEach-Object {
+            $errs = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errs) | Out-Null
+            if ($errs.Count) { Write-Host "PARSE ERRORS in $($_.Name)"; $script:bad++ }
+          }
+          if ($script:bad -gt 0) { exit 1 }
+
+      - name: Package zip
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION | Select-Object -First 1).Trim()
+          $stage = "$env:TEMP\vidagent-v$v"
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item * $stage -Recurse -Force
+          Compress-Archive -Path "$stage\*" -DestinationPath "vidagent-v$v.zip" -Force
+          "version=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: vidagent ${{ github.ref_name }}
+          generate_release_notes: true
+          files: vidagent-*.zip

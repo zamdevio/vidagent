@@ -51,7 +51,7 @@ if (-not $Yes) {
 
 Info "downloading v$latest..."
 $zip = "$env:TEMP\vidagent-$latest.zip"
-try { Invoke-WebRequest "https://codeload.github.com/$REPO/zip/refs/tags/v$latest" -OutFile $zip -UseBasicParsing }
+try { Invoke-VidDownload "https://codeload.github.com/$REPO/zip/refs/tags/v$latest" $zip "vidagent v$latest" }
 catch { Warn "download failed: $($_.Exception.Message)"; exit 1 }
 
 $extract = "$env:TEMP\vidagent-upgrade-$latest"

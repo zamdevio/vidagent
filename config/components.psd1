@@ -41,7 +41,8 @@
         @{ id = 'desktop';  label = 'OpenCode Desktop app (GUI)'; kind = 'desktop'
            url = 'https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-win-x64.exe' }
         @{ id = 'ocproxy';  label = 'ocproxy - local proxy hub (multi-client + OpenCode free-lane)'; kind = 'ocproxy' }
-        @{ id = 'claudedriver'; label = 'Claude Code CLI driver - makes agentcut Studio chat work (free via ocproxy)'; kind = 'claudedriver' }
+        @{ id = 'claudedriver'; label = 'Claude Code CLI driver - agentcut Studio chat via anthropic-format lanes'; kind = 'claudedriver' }
+        @{ id = 'codexdriver';  label = 'Codex CLI driver - agentcut Studio chat via openai-compatible lanes (freeai/ocproxy)'; kind = 'codexdriver' }
     )
 
     # uninstaller: apps/tools (checkCmd = quick presence probe for the GUI)
@@ -66,6 +67,7 @@
            winget = 'Docker.DockerDesktop'; checkCmd = 'docker'; regMatch = 'Docker Desktop'; confirm = $true }
         @{ id = 'ocproxy';  label = 'ocproxy (local proxy hub)'; kind = 'ocproxy'; checkCmd = 'ocproxy' }
         @{ id = 'claudedriver'; label = 'Claude Code CLI driver (agentcut Studio chat)'; kind = 'claudedriver'; checkCmd = 'claude' }
+        @{ id = 'codexdriver'; label = 'Codex CLI driver (agentcut Studio chat)'; kind = 'codexdriver'; checkCmd = 'codex' }
     )
 
     # uninstaller: data/settings (safe to remove, but they hold YOUR stuff)

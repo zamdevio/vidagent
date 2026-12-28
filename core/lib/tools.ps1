@@ -13,6 +13,39 @@ function Get-ToolExe($name) {
     return $all[0].Source
 }
 
+# Download with real progress (% + MB) - Invoke-WebRequest's progress is slow/broken in PS 5.1.
+function Invoke-VidDownload {
+    param([string]$Url, [string]$OutFile, [string]$Label = "download")
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
+    Info "downloading $Label..."
+    $req = [System.Net.HttpWebRequest]::Create($Url)
+    $req.UserAgent = "vidagent"
+    $req.AllowAutoRedirect = $true
+    $resp = $req.GetResponse()
+    $total = $resp.ContentLength
+    $stream = $resp.GetResponseStream()
+    $fs = [System.IO.File]::Create($OutFile)
+    $buf = New-Object byte[] 65536
+    $done = 0; $lastPct = -10
+    try {
+        while ($true) {
+            $n = $stream.Read($buf, 0, $buf.Length)
+            if ($n -le 0) { break }
+            $fs.Write($buf, 0, $n); $done += $n
+            if ($total -gt 0) {
+                $pct = [int]($done * 100 / $total)
+                if ($pct -ge ($lastPct + 5) -or $pct -eq 100) {
+                    $lastPct = $pct
+                    Write-Host ("      {0,3}%  {1:N0} / {2:N0} MB" -f $pct, ($done / 1MB), ($total / 1MB)) -ForegroundColor DarkGray
+                }
+            }
+        }
+    } finally {
+        $fs.Close(); $stream.Close(); $resp.Close()
+    }
+    Ok "downloaded $Label"
+}
+
 # Generic installer executor (manifest-driven)
 function Invoke-Installer($spec) {
     switch ($spec.type) {
@@ -27,7 +60,7 @@ function Invoke-Installer($spec) {
         }
         'ffmpegzip' {
             $zip = "$env:TEMP\ffmpeg.zip"; $dest = "$env:LOCALAPPDATA\ffmpeg"
-            Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $zip -UseBasicParsing
+            Invoke-VidDownload "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" $zip "ffmpeg (gyan.dev)"
             Expand-Archive $zip $dest -Force
             $bin = (Get-ChildItem "$dest" -Directory | Where-Object Name -like "ffmpeg-*" | Select-Object -First 1).FullName + "\bin"
             Ensure-UserPathEntry $bin

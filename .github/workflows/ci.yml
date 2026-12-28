@@ -1,0 +1,23 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse-check every PowerShell script
+        shell: pwsh
+        run: |
+          $bad = 0
+          Get-ChildItem -Recurse -Include *.ps1 | ForEach-Object {
+            $errs = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errs) | Out-Null
+            if ($errs.Count) {
+              Write-Host "PARSE ERRORS in $($_.Name)"
+              $errs | ForEach-Object { Write-Host "  $($_.Message)" }
+              $script:bad++
+            }
+          }
+          if ($script:bad -gt 0) { exit 1 }
+          Write-Host "All .ps1 files parse clean."

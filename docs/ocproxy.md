@@ -88,6 +88,23 @@ Restart terminals → agentcut Studio detects `claude` → its chat drives edits
 your OpenCode free lane via ocproxy**. Requires the `go` upstream (free-lane key from
 OpenCode auth).
 
+## Which Studio driver? (claude vs codex)
+
+agentcut's Studio chat drives `claude` or `codex` CLIs. vidagent wires either to ocproxy:
+
+| Driver | Wire format | Pick it when… | Setup writes |
+|---|---|---|---|
+| **Claude Code CLI** | anthropic | your upstream lane is anthropic-style, or you just prefer claude UX | `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` env vars |
+| **Codex CLI** | openai | your lane is **freeai.com / openai-compatible** (the common ocproxy case) | `%USERPROFILE%\.codex\config.toml` + `OCPROXY_API_KEY` env |
+
+**Recommendation:** freeai.com or any openai-compatible upstream → **codex**; OpenCode
+free-lane via anthropic-style tooling → **claude**. Both are free installs.
+
+> **Future-proof:** ocproxy's next release adds native client-format translation (claude
+> code and codex will both work over anthropic OR openai formats regardless of upstream).
+> vidagent's wiring already feature-detects ocproxy flags and treats `--protocol` as
+> optional, so the driver setup keeps working across that transition without changes.
+
 ## Upgrades
 
 ```powershell
