@@ -12,7 +12,7 @@ No terminal skills needed. If you can double-click, you can use this.
 5. Wait until it prints **ALL GOOD**. First run downloads tools - 5 to 15 minutes.
 
 ## Daily use
-Double-click **`launcher.bat`** — ten buttons:
+Double-click **`launcher.bat`** — twelve buttons:
 
 | # | Button | What it does |
 |---|--------|--------------|
@@ -27,6 +27,7 @@ Double-click **`launcher.bat`** — ten buttons:
 | 9 | Open config folder | ocproxy URL, tokens, MCP servers |
 | 10 | How-to + examples | This guide + ready-made prompts |
 | 11 | Update tools | Pull the latest upstream versions |
+| 12 | Upgrade vidagent | Self-update from GitHub releases (config/token preserved) |
 
 The three OpenCode buttons (3/4/5) are the same brain in different clothes - pick the
 one you like. Setup and Uninstall open **only their GUI** first; a terminal with the

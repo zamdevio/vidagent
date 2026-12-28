@@ -45,24 +45,33 @@ LLM tokens, which come from your own ocproxy.
 ```
 vidagent/
 ├── setup.bat / launcher.bat / uninstall.bat   # double-click entrypoints (root, on purpose)
+├── VERSION                     # installed-version marker (self-upgrade feed)
 ├── core/                       # the engine
-│   ├── setup.ps1               # installer + repairer (manifest-driven)
-│   ├── uninstall.ps1           # uninstaller (manifest-driven)
+│   ├── setup.ps1               # installer + repairer (manifest-driven, -ChoicesFile phase 2)
+│   ├── uninstall.ps1           # uninstaller (manifest-driven, -ChoicesFile phase 2)
 │   ├── doctor.ps1              # health check
+│   ├── update.ps1              # upstream tool updates + self-upgrade check
+│   ├── upgrade.ps1             # vidagent SELF-upgrade (tags API → codeload zip)
+│   ├── ocproxy-pair.ps1        # ocproxy service + dashboard pairing
 │   └── lib/                    # shared PowerShell library, dot-sourced by all entries
-│       ├── common.ps1          # logging (Ok/Warn/Set-Status), PATH add/remove, Expand-Home
-│       ├── tools.ps1           # Get-ToolExe, Ensure-Tool, Ensure-NpmTool, Ensure-OpenCodeV2
+│       ├── common.ps1          # logging, PATH add/remove, console hide/show, download progress
+│       ├── tools.ps1           # Get-ToolExe, Ensure-*, Test-ItemPresent, Invoke-VidDownload
 │       ├── config.ps1          # opencode.json read/write/migrate (V2 mcp.servers), provider
 │       ├── gui.ps1             # WinForms: choosers, confirm dialogs
-│       └── terminal.ps1        # Open-InTerminal (Windows Terminal TABS), Start-Tool, WebUI
+│       ├── terminal.ps1        # Open-InTerminal (defterm handoff), Start-Tool, WebUI pair
+│       └── ocproxy.ps1         # plain capture, flag feature-detection, port handling, pair links
 ├── apps/
-│   └── launcher.ps1            # the GUI hub (9 buttons)
+│   ├── launcher.ps1            # the GUI hub (12 buttons)
+│   ├── select-setup.ps1        # headless phase 1: setup chooser → choices JSON
+│   └── select-uninstall.ps1    # headless phase 1: uninstall picker → choices JSON
 ├── config/
 │   ├── components.psd1         # SINGLE SOURCE OF TRUTH for components
 │   └── opencode.json.template  # reference (no secrets; real one is gitignored)
+├── maintainer/                 # phases / shipped / agents / systems / decisions
 ├── docs/                       # this folder
-└── scripts/
-    └── sync-to-usb.ps1         # copy repo to USB for a friend (secrets skipped by default)
+├── scripts/
+│   └── sync-to-usb.ps1         # copy repo to USB for a friend (secrets skipped by default)
+└── .github/workflows/          # ci.yml (parse guard) + release.yml (auto-release on v* tags)
 ```
 
 ## Design decisions (and the bugs that caused them)

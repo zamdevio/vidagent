@@ -11,9 +11,11 @@ Double-click `launcher.bat`:
 - **1** Setup / repair — GUI chooser only; the log terminal appears after Continue
 - **2** agentcut Studio — visual timeline to review (its chat box is for paid agents - ignore)
 - **3/4/5** OpenCode TUI / Web UI / Desktop — three ways to open the same brain
-- **6** Health check when something looks broken
-- **7** Uninstall — smart picker, only shows what's actually installed
+- **6** ocproxy dashboard — service + pairing link (session token included)
+- **7** Health check when something looks broken
+- **8** Uninstall — smart picker, only shows what's actually installed
 - **10** Update tools — pull the latest upstream versions
+- **12** Upgrade vidagent — the toolkit updates itself
 
 ## First edit, copy-paste
 ```
