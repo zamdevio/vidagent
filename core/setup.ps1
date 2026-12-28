@@ -24,7 +24,8 @@ $C = @{}
 if ($All) {
     foreach ($o in $M.optional) { $C[$o.id] = $true }
 } else {
-    Hide-MyConsole   # no blank terminal behind the chooser
+    $hid = Hide-MyConsole   # real conhost: hide behind the chooser
+    if (-not $hid) { Write-Host "A chooser window is opening - make your choices there. This tab shows the setup log after you continue." -ForegroundColor Cyan }
     $items = foreach ($o in $M.optional) {
         @{ id = $o.id; label = $o.label; default = [bool]$o.default }
     }

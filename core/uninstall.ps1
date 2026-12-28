@@ -47,7 +47,8 @@ foreach ($e in @($M.apps) + @($M.data)) {
     $items += @{ id = $e.id; label = $e.label; default = $present; enabled = $present }
 }
 
-Hide-MyConsole   # no blank terminal behind the chooser
+$hid = Hide-MyConsole   # real conhost: hide behind the chooser
+if (-not $hid) { Write-Host "A picker window is opening - make your choices there. This tab shows the removal log after you continue." -ForegroundColor Cyan }
 $chosen = Show-ComponentChooser $items "vidagent uninstall - choose what to remove" "Detected items are pre-checked. Undetected ones show as not available:"
 Show-MyConsole   # bring the log console back for the removal run
 if ($null -eq $chosen) { Write-Host "Cancelled."; exit 0 }

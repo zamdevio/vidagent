@@ -50,22 +50,34 @@ function Expand-Home($p) {
 }
 
 # ---- own-console hide/show (for GUI-first flows: no blank terminal behind forms) ----
-# In Windows Terminal GetConsoleWindow returns NULL -> these safely no-op there.
 try {
     Add-Type -Namespace Win -Name Con -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern System.IntPtr GetConsoleWindow();
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
+[System.Runtime.InteropServices.DllImport("user32.dll", CharSet=System.Runtime.InteropServices.CharSet.Auto)] public static extern int GetClassName(System.IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
 '@ -ErrorAction SilentlyContinue
 } catch {}
 
-function Hide-MyConsole {
+# A REAL conhost window has class 'ConsoleWindowClass'. Windows Terminal uses a
+# pseudo-console ('PseudoConsoleWindow') - hiding THAT blanks the WT tab (bug we hit).
+function Test-RealConsoleWindow {
     try {
         $h = [Win.Con]::GetConsoleWindow()
-        if ($h -ne [System.IntPtr]::Zero) {
-            $script:VidConsoleHwnd = $h
-            [Win.Con]::ShowWindow($h, 0) | Out-Null   # SW_HIDE
-        }
-    } catch {}
+        if ($h -eq [System.IntPtr]::Zero) { return $false }
+        $sb = New-Object System.Text.StringBuilder 256
+        [void][Win.Con]::GetClassName($h, $sb, 256)
+        return ($sb.ToString() -eq 'ConsoleWindowClass')
+    } catch { return $false }
+}
+
+function Hide-MyConsole {
+    if (-not (Test-RealConsoleWindow)) { return $false }
+    try {
+        $h = [Win.Con]::GetConsoleWindow()
+        $script:VidConsoleHwnd = $h
+        [Win.Con]::ShowWindow($h, 0) | Out-Null   # SW_HIDE
+        return $true
+    } catch { return $false }
 }
 
 function Show-MyConsole {
