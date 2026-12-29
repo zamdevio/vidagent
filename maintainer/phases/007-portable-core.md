@@ -47,7 +47,9 @@ as the platform-gate boundary:
 5. **Stage 4:** Windows PS edition slims to thin wrappers (launcher.bat → dashboard; registry/winget
    helpers stay PS, invoked by the CLI where needed)
 6. **Stage 5:** install scripts per platform (`install.ps1` exists, add `install.sh`) +
-   release binaries via `bun build --compile` (ocproxy pattern)
+   release binaries via `bun build --compile` (ocproxy pattern) —
+   **expanded into phase 008-distribution-pipeline.md (npm `vidagent`, 5-target
+   artifacts, SHA256SUMS, install.sh/ps1, CLI-native upgrade)**
 
 ## Risks
 - **Two brains:** during transition, the JSON manifest + parity matrix doc is the single
