@@ -43,36 +43,29 @@ LLM tokens, which come from your own ocproxy.
 ## Repo map
 
 ```
-vidagent/
-├── setup.bat / launcher.bat / uninstall.bat   # double-click entrypoints (root, on purpose)
-├── VERSION                     # installed-version marker (self-upgrade feed)
-├── core/                       # the engine
-│   ├── setup.ps1               # installer + repairer (manifest-driven, -ChoicesFile phase 2)
-│   ├── uninstall.ps1           # uninstaller (manifest-driven, -ChoicesFile phase 2)
-│   ├── doctor.ps1              # health check
-│   ├── update.ps1              # upstream tool updates + self-upgrade check
-│   ├── upgrade.ps1             # vidagent SELF-upgrade (tags API → codeload zip)
-│   ├── ocproxy-pair.ps1        # ocproxy service + dashboard pairing
-│   └── lib/                    # shared PowerShell library, dot-sourced by all entries
-│       ├── common.ps1          # logging, PATH add/remove, console hide/show, download progress
-│       ├── tools.ps1           # Get-ToolExe, Ensure-*, Test-ItemPresent, Invoke-VidDownload
-│       ├── config.ps1          # opencode.json read/write/migrate (V2 mcp.servers), provider
-│       ├── gui.ps1             # WinForms: choosers, confirm dialogs
-│       ├── terminal.ps1        # Open-InTerminal (defterm handoff), Start-Tool, WebUI pair
-│       └── ocproxy.ps1         # plain capture, flag feature-detection, port handling, pair links
+vidagent/                                 # canonical: ~/Tools/vidagent (WSL)
+├── package.json                          # bun workspaces: apps/* + packages/*
+├── VERSION                               # installed-version marker (self-upgrade feed)
 ├── apps/
-│   ├── launcher.ps1            # the GUI hub (12 buttons)
-│   ├── select-setup.ps1        # headless phase 1: setup chooser → choices JSON
-│   └── select-uninstall.ps1    # headless phase 1: uninstall picker → choices JSON
-├── config/
-│   ├── components.psd1         # SINGLE SOURCE OF TRUTH for components
-│   └── opencode.json.template  # reference (no secrets; real one is gitignored)
-├── maintainer/                 # phases / shipped / agents / systems / decisions
-├── docs/                       # this folder
-├── scripts/
-│   └── sync-to-usb.ps1         # copy repo to USB for a friend (secrets skipped by default)
-└── .github/workflows/          # ci.yml (parse guard) + release.yml (auto-release on v* tags)
+│   ├── cli/                              # Bun portable engine (phase 007, stage 1 scaffold)
+│   │   └── src/index.ts                  #   version/doctor now; install/upgrade stage 2
+│   └── web/                              # local dashboard UI (stage 3)
+├── packages/manifest/                    # cross-platform manifest contract
+│   ├── components.json                   # canonical (converted from psd1)
+│   └── README.md                         # contract rules + stage-1 checklist
+├── platforms/
+│   └── win32/                            # PowerShell edition, self-contained bundle
+│       ├── setup.bat · launcher.bat · uninstall.bat
+│       ├── core/ · apps/ · scripts/ · config/
+│       └── ...                           # win32-only kinds (winget/nsis/registry)
+├── maintainer/                           # phases / shipped / agents / systems / decisions
+├── docs/                                 # user docs
+└── .github/workflows/                    # ci.yml (parse guard) + release.yml (v* tags)
 ```
+
+Edition model:
+- **win32** — `platforms/win32`: PowerShell engine, WinForms GUI, winget/registry kinds
+- **portable** — Bun CLI + dashboard: phase 007, gains `install/uninstall/upgrade` in stage 2
 
 ## Design decisions (and the bugs that caused them)
 

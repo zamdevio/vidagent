@@ -52,6 +52,22 @@ the agent edits real video files with FFmpeg + code-drawn motion graphics — ex
 First run downloads tools (~5–15 min). Re-running `setup.bat` at any time is a **repair** —
 it verifies everything and only fixes what's missing or broken.
 
+## 🗂 Repo layout
+
+```
+package.json            bun workspaces (apps/* + packages/*)
+apps/cli                Bun portable engine (phase 007)
+apps/web                local dashboard UI (stage 3)
+packages/manifest       cross-platform manifest contract (components.json)
+platforms/win32         PowerShell edition, self-contained (setup/launcher/uninstall)
+maintainer/             phases · shipped · agents · systems · decisions
+docs/                   architecture · how-to-use · examples · ocproxy · troubleshooting
+.github/workflows/      ci.yml (parse guard) · release.yml (v* tags)
+```
+
+Editions: **win32** (PowerShell, `platforms/win32`) and **portable** (Bun, in staging —
+phase 007). Both read the same manifest contract.
+
 ## 🔘 The launcher
 
 | # | Button | What it does |

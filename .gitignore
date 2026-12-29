@@ -1,8 +1,17 @@
 # secrets - never commit
 config/opencode.json
+platforms/win32/config/opencode.json
+packages/manifest/components.json.bak
 
 # downloads / temp junk
 *.zip
 *.log
 *.tmp
 temp/
+
+# bun / node
+node_modules/
+dist/
+bun.lockb
+bun.lock
+*.tsbuildinfo

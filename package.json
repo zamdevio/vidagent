@@ -1,0 +1,11 @@
+{
+  "name": "vidagent",
+  "private": true,
+  "version": "1.0.3",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "cli": "bun run apps/cli/src/index.ts",
+    "test": "bun test",
+    "check": "bun run apps/cli/src/index.ts doctor"
+  }
+}

@@ -1,8 +1,7 @@
 # Phase 007 — vidagent portable core (Bun CLI) + cross-platform GUI
 
-**Status: PROPOSED — do not start until ocproxy's translation release ships AND
-phases 002 / 004 / 005 / 006 are closed. Gate on a real need (a Linux/macOS user),
-not on novelty.**
+**Status: IN PROGRESS (stage 1 scaffold landed 2026-12-29; see decision 0005). Stages 2+
+gated on ocproxy translation release + phases 002/004/005/006 closure.**
 
 ## Context
 vidagent today is Windows-native PowerShell: WinForms choosers, winget, registry,
