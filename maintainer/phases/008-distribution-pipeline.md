@@ -60,6 +60,10 @@ verifies, swaps the binary (log next to target: `upgrade.log`), restarts service
   `optionalDependencies` per-platform binaries (esbuild pattern) — not a blocker.
 - **Reserve the name early**: publish a 0.0.1 placeholder once the package.json is
   shaped, so `vidagent` doesn't get squatted while we build.
+  **Progress 2026-12-29:** `pkgclaim create vidagent` done → claim package at
+  `~/Npm/vidagent` (0.0.1, MIT, cli stub, description + homepage point at the repo).
+  Publish BLOCKED: npm auth expired in `~/.npmrc` (whoami 401). Fix: `npm login`
+  (or fresh granular token) → `pkgclaim publish vidagent -y`.
 
 ### release.yml v2 (replace today's single-job workflow)
 ```
