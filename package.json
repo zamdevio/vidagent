@@ -6,6 +6,11 @@
   "scripts": {
     "cli": "bun run apps/cli/src/index.ts",
     "test": "bun test",
-    "check": "bun run apps/cli/src/index.ts doctor"
+    "check": "bun run apps/cli/src/index.ts doctor",
+    "manifest:gen": "bun run packages/manifest/src/gen-psd1.ts",
+    "manifest:check": "bun run packages/manifest/src/validate.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }

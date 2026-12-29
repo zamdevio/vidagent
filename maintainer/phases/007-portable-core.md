@@ -1,6 +1,6 @@
 # Phase 007 — vidagent portable core (Bun CLI) + cross-platform GUI
 
-**Status: IN PROGRESS (stage 1 scaffold landed 2026-12-29; see decision 0005). Stages 2+
+**Status: IN PROGRESS (stage 1 COMPLETE 2026-12-29; see decision 0005). Stages 2+
 gated on ocproxy translation release + phases 002/004/005/006 closure.**
 
 ## Context

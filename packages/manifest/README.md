@@ -4,20 +4,35 @@ The **cross-platform manifest contract** for both vidagent editions.
 
 | File | Consumer | Status |
 |---|---|---|
-| `components.json` | Bun engine (`apps/cli`, phase 007) | canonical going forward |
-| `platforms/win32/config/components.psd1` | win32 PowerShell edition | mirror during transition |
+| `components.json` | Bun engine (`apps/cli`) — **canonical, edit this** | ✅ zod-validated |
+| `platforms/win32/config/components.psd1` | win32 PowerShell edition | ⚙️ **GENERATED** — `bun run manifest:gen` |
 
-## Rules
-- `components.json` is **canonical**. The psd1 mirror exists because the win32 flows read
-  PSD1 today; keep both in sync until the PS edition is retired (phase 007 stage 4).
-- Add/change components in `components.json` first, then mirror to the psd1
-  (same shape: `core`, `optional`, `apps`, `data`).
-- Paths use the `~` prefix convention (expanded per-platform at runtime).
-- `_meta.platforms` gates kinds per OS — `winget`/`nsis`/`occli`/`desktop` kinds are
-  win32-only; the engine kinds (npm/uvx/docker/speech/ocproxy/tool) are portable.
+## The one rule
+Edit `components.json`, then run `bun run manifest:gen` to regenerate the psd1 mirror.
+Never hand-edit the psd1. `bun run manifest:check` validates the contract.
 
-## Stage 1 next steps (phase 007)
-- [ ] zod/schema validation of `components.json` (+ `bun test` for the contract)
-- [ ] psd1→json automated converter (replaces the one-time mechanical copy)
-- [ ] parity matrix: every win32 kind → portable equivalent (or explicit win32 gate)
-- [ ] `apps/cli` reads only `components.json` for doctor/install/uninstall
+## Tooling (stage 1 ✅)
+| Tool | What | Verify |
+|---|---|---|
+| `src/schema.ts` | zod contract: shapes, kinds, per-section id uniqueness | `bun test packages/manifest/` |
+| `src/validate.ts` | loads + validates + prints platform-gated summary | `bun run manifest:check` |
+| `src/gen-psd1.ts` | JSON → PSD1 mirror generator (single-quote escaping, `$null`/`@()`/`@{}`) | round-tripped through `Import-PowerShellDataFile` — equivalent |
+
+## Parity matrix (kind → portable status)
+
+| Kind | Portable | Notes |
+|---|---|---|
+| `tool` | ✅ engine | installers: win32 uses winget/choco; **stage 2**: brew/apt entries |
+| `npm` | ✅ | `pkg` + `setupArgs` |
+| `opencode` | ✅ stage 2 | install chain differs per OS (npm/zip everywhere, no winget) |
+| `uvx` | ✅ | uv is cross-platform |
+| `docker` | ⚠️ partial | engine portable; **Docker Desktop auto-install is win32** (linux: docker engine pkg, stage 2) |
+| `speech` | ✅ | cuthol-managed engines |
+| `ocproxy` | ✅ | release binary: install.ps1 (win) / install.sh (linux+mac) both exist upstream |
+| `claudedriver` / `codexdriver` | ✅ | npm + env/config files, no OS-specific surface |
+| `desktop` | 🚧 | win32 Tauri NSIS done; linux .deb/AppImage + mac dmg exist upstream (stage 2) |
+| `winget` / `nsis` / `occli` | 🔒 win32-only | registry/MSI domain |
+| `winget-uninstall` / `uv-remove` | 🔒 win32-only | |
+
+`_meta.platforms` in `components.json` encodes the gates; `isPortableKind()` enforces them
+at runtime (doctor marks gated components `[win32-only]`).

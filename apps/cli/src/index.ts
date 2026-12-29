@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadManifest, manifestSummary } from "../../../packages/manifest/src/index";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -16,16 +17,6 @@ function readVersion(): string {
   }
 }
 
-function readManifest(): unknown {
-  // stage 1: components.json is the cross-platform manifest contract.
-  // The win32 edition keeps its components.psd1 (converted; see packages/manifest).
-  try {
-    return JSON.parse(readFileSync(join(ROOT, "packages", "manifest", "components.json"), "utf8"));
-  } catch {
-    return null;
-  }
-}
-
 const [, , cmd = "help", ...args] = process.argv;
 
 switch (cmd) {
@@ -34,11 +25,16 @@ switch (cmd) {
     break;
   }
   case "doctor": {
-    const manifest = readManifest();
-    console.log("=== vidagent doctor (portable core scaffold) ===");
+    console.log("=== vidagent doctor (portable core) ===");
     console.log(`  version : ${readVersion()}`);
-    console.log(`  manifest: ${manifest ? "loaded" : "missing (packages/manifest/components.json)"}`);
-    console.log("  engine  : scaffold - install/uninstall/upgrade land in stage 2 (phase 007)");
+    try {
+      const m = loadManifest();
+      console.log("  manifest: contract OK");
+      for (const line of manifestSummary(m)) console.log(line);
+    } catch (e) {
+      console.error("  manifest: " + (e as Error).message);
+    }
+    console.log("  engine  : install/uninstall/upgrade land in stage 2 (phase 007)");
     break;
   }
   case "help":
