@@ -24,5 +24,7 @@ jobs:
 
       - name: Manifest + engine contract (bun test)
         uses: oven-sh/setup-bun@v2
-      - shell: bun
+      - name: Install deps
+        run: bun install
+      - name: Test
         run: bun test packages/manifest/
