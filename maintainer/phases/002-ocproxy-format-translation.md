@@ -1,46 +1,49 @@
 # Phase 002 — ocproxy native format translation
 
-**Status:** in-progress · translation SHIPPED in ocproxy (dc30aed..edabf6a), vidagent side pending
+**Status:** in-progress · translation shipped in ocproxy (dc30aed..edabf6a) · request bugs found, fixes pending in ocproxy
 **Owner:** vidagent + ocproxy
 
-## Smoke receipt (2026-12-29, dev build `pnpm cli:build`, isolated OCPROXY_HOME + port 7491)
-- Full CLI suite: **468 pass / 0 fail** (incl. upstream control + translation units)
-- Mock openai upstream (`openai:passed` via `upstream set --formats`) + client token **without `--protocol`** (optional confirmed)
-- **Mode 1 native:** POST `/openai/v1/chat/completions` → routed, auth rewritten to upstream key ✅
-- **Mode 2 IR conversion:** POST `/anthropic/v1/messages` → mock received openai-shaped
-  `messages`+`max_tokens`+`model`; response encoded back to anthropic wire (`type:"message"`, `stop_reason`) ✅
-- **Gemini wire:** POST `/gemini/...:generateContent` → gemini-shaped response (`candidates[].parts`, `usageMetadata`) ✅
-- **`upstream probe mock1 --format openai`** → `passed` (HTTP 200, 1-token call), format earned ✅
+## Smoke receipt #2 (2026-12-29, dev build, isolated home @ 7491, mock gemini+anthropic upstreams)
 
-## Findings for ocproxy
-1. `upstream add --formats "openai:passed"` stores `openai:untested` — only `upstream set --formats` honors the probe value (help text also omits `--formats`)
-2. **Gemini route auth: only `Authorization: Bearer` accepted** — real Gemini clients use
-   `x-goog-api-key` / `?key=`; both rejected with "Invalid or missing token" (compat gap for real gemini SDKs)
+### Full matrix — 3 client formats x 2 upstream types (6 cells)
+Every cell: response shape matched the CLIENT format correctly (choices / message / candidates).
+- gemini client -> gemini upstream (native) OK
+- openai client -> gemini upstream OK shape
+- anthropic client -> gemini upstream OK shape
+- anthropic client -> anthropic upstream (native) OK
+- openai client -> anthropic upstream OK shape
+- gemini client -> anthropic upstream OK shape
+
+### Credential hygiene: PASS
+Upstream mocks received ONLY upstream creds (gem-key-123 / ant-key-123). Client tokens
+(TGEM123/TANT123/S3CRETSMOKE) never leaked upstream-side. Model-prefix stripping
+(`mockg/m` -> `m`) works in URL and body.
+
+### BUGS found (request side) — fix in ocproxy
+- **A: encode(gemini) drops `contents`.** Mode 2 requests into gemini upstreams arrive with
+  `body_keys:["model"], contents:null` — all user text lost (repro: openai or anthropic client
+  -> gemini upstream). URL model is correct (`/v1beta/models/m:generateContent`). Native
+  gemini client -> gemini upstream passes through untouched (Mode 1) and works.
+- **B: decode(gemini) doesn't lift `model` from the URL path into the IR.** gemini client ->
+  anthropic upstream produced body `model:None` (messages/contents DID carry over).
+  Real anthropic upstreams would 400 on missing model.
+- **C: gemini route auth accepts only `Authorization: Bearer`.** `x-goog-api-key` and
+  `?key=` rejected with "Invalid or missing token" — real Gemini SDKs use those.
+- **D: `stream:true` ignored on converted routes** — client got a single JSON blob, not SSE.
+  SSE translation (StreamEvent union) is unverified; needs a streaming mock to bisect
+  (propagate vs translate).
+
+### Also verified
+- 468/468 CLI unit tests; `upstream probe` earns formats via real 1-token call (both mock types)
+- token add WITHOUT `--protocol` works (protocol optional = inheritance confirmed)
+- `--type gemini` is invalid: valid upstream types are `google|openai|anthropic|...` (naming
+  inconsistency: type `google` vs format `gemini`)
+- `upstream add --formats "x:passed"` silently stores `x:untested` — only `set --formats` honors it
 
 ## Remaining for vidagent (this repo)
-1. Windows smoke: claude/codex drivers cross-matrix against `go` + `freeai` upstreams (env-wired, Studio chat)
-2. Then: drop `--protocol` from driver wiring if probe-less inheritance is stable, simplify docs matrix
-3. Tag v1.0.4 when drivers verified
+1. Re-smoke after ocproxy fixes A-D (same harness: mock gemini+anthropic upstreams)
+2. Windows cross-matrix: claude/codex drivers (Studio chat) vs `go` + `freeai`
+3. Drop `--protocol` from driver wiring once inheritance is stable; simplify docs matrix
+4. Tag v1.0.4
 
 ## Original plan (kept for reference)
-
-## Context
-ocproxy's upcoming release adds stable end-to-end client-format translation: Claude Code CLI
-or Codex can both speak **anthropic OR openai** formats regardless of the upstream. Today
-vidagent wires drivers with `--protocol anthropic|openai` client tokens matched to the
-upstream style.
-
-## Plan (when the release lands)
-1. `ocproxy upgrade --apply` (button 11 already runs it) on test machine
-2. Re-run driver setup (claude + codex) against BOTH upstreams (`go`, `freeai`) — cross-matrix:
-   - claude driver → openai upstream
-   - codex driver → anthropic-style upstream
-3. If translation is automatic, stop passing `--protocol` on token add entirely
-   (feature-detect first: if `ocproxy help token` no longer advertises protocol, drop it)
-4. Simplify docs/ocproxy.md driver matrix to "any driver, any upstream"
-5. Bump vidagent VERSION, tag, let the pipeline ship it — installs self-upgrade
-
-## Acceptance
-- Both drivers open agentcut Studio chat through either upstream
-- No `--protocol` flag needed anywhere
-- Existing installs upgrade via button 12 with zero manual rewiring
