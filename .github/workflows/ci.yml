@@ -21,3 +21,8 @@ jobs:
           }
           if ($script:bad -gt 0) { exit 1 }
           Write-Host "All .ps1 files parse clean."
+
+      - name: Manifest + engine contract (bun test)
+        uses: oven-sh/setup-bun@v2
+      - shell: bun
+        run: bun test packages/manifest/
