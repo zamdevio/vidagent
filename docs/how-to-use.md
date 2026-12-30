@@ -2,6 +2,12 @@
 
 No terminal skills needed. If you can double-click, you can use this.
 
+## First question: which brain? (see docs/brain-lane.md)
+- **Lane A - OpenCode CLI** (default): free-lane built in, zero config. Just tick it.
+- **Lane B - ocproxy hub**: for Claude Code / Codex users, or to share an opencode-go
+  plan across clients. Tick it (+ the drivers you want).
+Exactly one is required; both can coexist.
+
 ## First time (once per PC)
 1. This folder lives in `C:\Users\<you>\Documents\vidagent`.
 2. Double-click **`setup.bat`**.

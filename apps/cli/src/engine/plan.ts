@@ -103,6 +103,9 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
       }
     } else {
       switch (c.kind) {
+        case "opencode":
+          actions.push({ type: "script", url: "https://opencode.ai/install" });
+          break;
         case "npm":
           actions.push({ type: "npm-install", pkg: c.pkg! });
           break;

@@ -74,6 +74,17 @@
     )
     optional = @(
         @{
+            id = 'opencode'
+            label = 'OpenCode CLI - brain lane A (built-in free-lane + native opencode-go)'
+            kind = 'opencode'
+            default = $true
+        }
+        @{
+            label = 'ocproxy hub - brain lane B (free-lane opt-in, opencode-go, any provider; feeds claude/codex too)'
+            id = 'ocproxy'
+            kind = 'ocproxy'
+        }
+        @{
             label = 'Local speech - parakeet transcription (no API key)'
             id = 'speech'
             kind = 'speech'
@@ -143,11 +154,6 @@
             url = 'https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-win-x64.exe'
             id = 'desktop'
             kind = 'desktop'
-        }
-        @{
-            label = 'ocproxy - local proxy hub (multi-client + OpenCode free-lane)'
-            id = 'ocproxy'
-            kind = 'ocproxy'
         }
         @{
             label = 'Claude Code CLI driver - agentcut Studio chat via anthropic-format lanes'

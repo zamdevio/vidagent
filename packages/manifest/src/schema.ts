@@ -35,7 +35,7 @@ export const CoreComponent = BaseComponent.extend({
 });
 
 export const OptionalComponent = BaseComponent.extend({
-  kind: z.enum(["speech", "npm", "uvx", "docker", "desktop", "ocproxy", "claudedriver", "codexdriver"]),
+  kind: z.enum(["opencode", "speech", "npm", "uvx", "docker", "desktop", "ocproxy", "claudedriver", "codexdriver"]),
   pkg: z.string().optional(),
   setupArgs: z.array(z.string()).optional(),
   verify: VerifySpec.optional(),
@@ -46,6 +46,7 @@ export const OptionalComponent = BaseComponent.extend({
   dockerWinget: z.string().optional(),
   url: z.string().optional(),
   default: z.boolean().optional(),
+  recommend: z.string().optional(), // lane hint: "default" | "alternative"
 });
 
 export const AppItem = z.object({

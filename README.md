@@ -12,7 +12,7 @@
 [![ocproxy](https://img.shields.io/badge/ocproxy-local%20proxy%20hub-blue?logo=npm)](https://theocproxy.pages.dev)
 [![Powered by OpenCode](https://img.shields.io/badge/powered%20by-OpenCode%20V2-black?logo=github)](https://opencode.ai)
 
-[Quick start](#-quick-start) · [The 12 buttons](#-the-launcher) · [ocproxy guide](docs/ocproxy.md) · [Examples](docs/examples.md) · [Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md)
+[Quick start](#-quick-start) · [**Which brain?**](docs/brain-lane.md) · [Examples](docs/examples.md) · [ocproxy guide](docs/ocproxy.md) · [Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md)
 
 </div>
 
