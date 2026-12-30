@@ -56,9 +56,9 @@ function parseFlags(argv: string[]) {
 
 const wantsHelp = args.includes("-h") || args.includes("--help");
 
-// bare invocation: the about (description, lanes, servers, rule of thumb) - nothing else
+// bare invocation: the help index (about lives only in `vidagent about`)
 if (!cmd) {
-  await aboutCommand();
+  console.log(helpIndex());
   process.exit(0);
 }
 
