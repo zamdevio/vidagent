@@ -1,5 +1,6 @@
 // apps/cli/src/commands/install.ts - portable install command.
-// Dry-run by default; --yes applies. Reads the canonical manifest, plans, executes.
+// Behavior: non-TTY or default -> print plan (safe). --yes applies. --json -> envelope.
+// In TTY without --yes: interactive y/N confirm before applying.
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildInstallPlan, planToText, type Platform } from "../engine/plan";
 import { runAction } from "../engine/runner";
@@ -8,7 +9,19 @@ export interface InstallFlags {
   yes?: boolean;
   dryRun?: boolean;
   force?: boolean;
+  json?: boolean;
   selected?: string[];
+}
+
+const isTTY = () => Boolean(process.stdout.isTTY);
+
+async function confirm(prompt: string): Promise<boolean> {
+  if (!isTTY()) return false;
+  process.stdout.write(`${prompt} [y/N] `);
+  const it = Bun.stdin.stream()[Symbol.asyncIterator]();
+  const first = await it.next();
+  const answer = (first.value ? new TextDecoder().decode(first.value) : "").trim().toLowerCase();
+  return answer === "y" || answer === "yes";
 }
 
 export async function installCommand(flags: InstallFlags): Promise<void> {
@@ -21,13 +34,34 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     force: flags.force,
   });
 
+  // --json: machine envelope (dashboard/scripts consume this; no prose)
+  if (flags.json) {
+    console.log(JSON.stringify({
+      ok: true,
+      kind: "install.plan",
+      data: plan,
+      meta: { platform, version: (await import("../version")).VERSION },
+    }, null, 2));
+    return;
+  }
+
   console.log("=== vidagent install plan ===");
   console.log(planToText(plan));
   if (plan.skipped.length) {
     console.log(`\n${plan.skipped.length} component(s) skipped (see above).`);
   }
 
-  const apply = flags.yes && !flags.dryRun;
+  let apply = Boolean(flags.yes) && !flags.dryRun;
+  if (!apply && !flags.dryRun) {
+    if (isTTY()) {
+      apply = await confirm("\nApply this plan?");
+      if (!apply) console.log("[vidagent] [info] cancelled (plan printed)");
+    }
+    if (!apply) {
+      console.log("\n(dry-run - re-run with --yes to apply)");
+      return;
+    }
+  }
   if (!apply) {
     console.log("\n(dry-run - re-run with --yes to apply)");
     return;

@@ -3,7 +3,8 @@
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { readConfig, OPENCODE_CONFIG_PATH } from "../engine/config";
 import { readCodexBaseUrls } from "../engine/drivers";
-import { banner, fmt } from "../ui";
+import { fmt } from "../ui";
+import { VERSION } from "../version";
 
 interface Row { check: string; result: "ok" | "warn" | "fail" | "skip"; detail: string }
 
@@ -32,7 +33,7 @@ function version(cmd: string, args = ["--version"]): string {
 
 export async function doctorCommand(): Promise<void> {
   const t0 = performance.now();
-  console.log(banner("vidagent doctor"));
+  console.log(`vidagent doctor — ${VERSION}`);
   const rows: Row[] = [];
   const m = loadManifest();
 

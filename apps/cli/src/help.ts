@@ -1,7 +1,7 @@
 // apps/cli/src/help.ts - ocproxy-style help: index + per-command detail with
 // Related sections, long options table, examples. help|-h|--help all route here.
 import { VERSION } from "./version";
-import { fmt, banner } from "./ui";
+import { fmt } from "./ui";
 
 export interface CmdHelp {
   name: string;
@@ -25,12 +25,14 @@ export const COMMANDS: Record<string, CmdHelp> = {
       ["--yes", "Apply the plan instead of printing it"],
       ["--force", "Reinstall even when already healthy"],
       ["--dry-run", "Print the plan even with --yes"],
+      ["--json", "Print the plan as a machine envelope (no prose)"],
       ["-h, --help", "Show this help"],
     ],
     detail: [
       "Components come from packages/manifest/components.json (cross-platform contract).",
       "win32-only kinds (winget, nsis, registry) are skipped on this platform with a reason.",
       "Install order respects dependencies: node -> uv -> ffmpeg -> npm tools -> drivers.",
+      "Non-interactive shells print the plan; apply needs --yes (or confirm in a TTY).",
     ],
     related: ["uninstall", "doctor"],
     examples: ["vidagent install --id kinocut,yabbe --yes", "vidagent install --dry-run"],
@@ -98,7 +100,7 @@ export const COMMANDS: Record<string, CmdHelp> = {
 
 export function helpIndex(): string {
   const lines = [
-    banner(`vidagent — ${VERSION}`),
+    `vidagent ${VERSION}`,
     "",
     fmt.bold("Usage:"),
     `  ${C("vidagent")} <command> [options]`,
@@ -107,10 +109,6 @@ export function helpIndex(): string {
     ...Object.values(COMMANDS).map(
       (c) => `  ${C(c.name.padEnd(10))} ${c.summary}`
     ),
-    "",
-    fmt.dim("Brain lanes (docs/brain-lane.md):"),
-    `  ${C("lane A")}  opencode cli - free-lane built in (recommended first)`,
-    `  ${C("lane B")}  ocproxy hub  - free-lane opt-in, feeds claude code / codex too`,
     "",
     fmt.dim(`Run 'vidagent help <command>' for one command. 'vidagent help' lists all.`),
   ];

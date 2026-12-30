@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 // vidagent portable core CLI (stage 2 - phase 007)
 // Shared behavior lives in packages/core (CLI and apps/web call the same layer).
 import { join, dirname } from "node:path";
@@ -74,6 +75,7 @@ try {
         yes: Boolean(f.yes),
         dryRun: Boolean(f["dry-run"]),
         force: Boolean(f.force),
+        json: Boolean(f.json),
         selected: typeof f.id === "string" ? f.id.split(",") : [],
       });
       break;
