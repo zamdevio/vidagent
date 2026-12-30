@@ -5,7 +5,7 @@
 //   linux/mac: ~/.config/opencode/opencode.json
 //   win32:     %USERPROFILE%\.config\opencode\opencode.json  (yes, .config on Windows too)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 
 export interface McpServerEntry {

@@ -137,7 +137,7 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
           });
           actions.push({
             type: "note",
-            lines: ["env/config wiring lands with the driver runner (stage 2 slice 2)"],
+            lines: [`finish wiring with: vidagent wire ${c.kind === "claudedriver" ? "claude" : "codex"}`],
           });
           break;
         case "speech":

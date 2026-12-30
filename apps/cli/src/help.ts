@@ -76,6 +76,21 @@ export const COMMANDS: Record<string, CmdHelp> = {
     ],
     related: ["install"],
   },
+  wire: {
+    name: "wire",
+    summary: "Wire a driver (claude/codex) through the ocproxy hub (lane B)",
+    usage: "vidagent wire <claude|codex> [--upstream NAME]",
+    options: [
+      ["--upstream <name>", "Route through this hub upstream (default: first enabled)"],
+      ["-h, --help", "Show this help"],
+    ],
+    detail: [
+      "Mints a client token on the hub (secret shown once, saved to driver config),",
+      "sets the driver env / config.toml, and persists env for future terminals.",
+      "Requires ocproxy (lane B). If no upstream exists, offers to create freeai.",
+    ],
+    related: ["install", "doctor"],
+  },
   upgrade: {
     name: "upgrade",
     summary: "Check for a newer release; --apply installs it",
@@ -111,7 +126,7 @@ export const COMMANDS: Record<string, CmdHelp> = {
     usage: "vidagent help [command]",
     options: [],
     detail: ["Aliases: i = install, uni = uninstall, up = upgrade, ver = version"],
-    related: ["install", "uninstall", "doctor", "upgrade"],
+    related: ["install", "wire", "uninstall", "doctor", "upgrade"],
   },
 };
 

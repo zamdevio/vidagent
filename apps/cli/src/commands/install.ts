@@ -4,7 +4,8 @@
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildInstallPlan, type Platform } from "../engine/plan";
 import { probeComponent } from "../engine/health";
-import { runAction, handleFailure, lastMeaningful } from "../engine/runner";
+import { runAction, lastMeaningful } from "../engine/runner";
+import { readConfig, writeConfig, wireMcpServers, mcpSpecsFor } from "../engine/config";
 import { detectPM, isLockError, lockHint } from "../engine/pm";
 import { diagnose } from "../engine/docker";
 import { pickLane, presetComponents } from "./lane";
@@ -91,6 +92,7 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   // ── apply: survive failures, ask to continue (TTY) / auto (--yes) ──
   section("applying");
   const failed: Array<{ id: string; output: string }> = [];
+  const failedSet = new Set<string>();
   for (const step of plan.steps) {
     if (step.status === "skip") {
       row("skip", step.id, step.healthDetail);
@@ -117,6 +119,7 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
       row("ok", step.id, lastMeaningful(lastOut) || undefined);
     } else {
       failed.push({ id: step.id, output: lastOut });
+      failedSet.add(step.id);
       row("fail", step.id);
       if (flags.yes) msg.warn(`${step.id} failed — auto-continuing (--yes)`);
     }
@@ -138,6 +141,21 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   section("summary");
   if (failed.length) msg.warn(`failed: ${failed.map((f) => f.id).join(", ")} — re-run to retry (healthy steps skip)`);
   else msg.ok(`all ${plan.steps.length} steps completed`);
+
+  // MCP wiring: write the editing servers into the OpenCode config (lane A and B share it).
+  // Rule: wire every MCP-capable component that SUCCEEDED (skip = already installed and
+  // healthy - it still needs wiring). Failed components are excluded.
+  const succeededIds = plan.steps.filter((s) => !failedSet.has(s.id)).map((s) => s.id);
+  if (!succeededIds.includes("cuthol")) succeededIds.push("cuthol"); // core: always wired
+  const mcpSpecs = mcpSpecsFor(new Set(succeededIds), platform);
+  if (mcpSpecs.length) {
+    const cfg = readConfig();
+    wireMcpServers(cfg, mcpSpecs);
+    writeConfig(cfg);
+    row("ok", "mcp", `${mcpSpecs.map((s) => s.id).join(", ")} wired into OpenCode config`);
+    msg.info("start/restart OpenCode - the MCP tools appear in its roster");
+  }
+
   footer([failed.length ? fmt.yellow("partial") : fmt.green("complete")], performance.now() - t0);
 }
 

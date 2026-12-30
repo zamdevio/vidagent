@@ -1,0 +1,94 @@
+// apps/cli/src/engine/ocproxy.ts - ocproxy CLI interop for lane-B wiring.
+// Uses the CURRENT ocproxy surface: `token add NAME --providers UP --json` (token
+// shown once in data.token), `upstream add NAME --type T --base-url U --api-key K`,
+// `upstream list --json`, `service start|status`. No --protocol (translation handles it).
+import { section, row, msg, fmt } from "../ui";
+
+export interface OcResult {
+  ok: boolean;
+  envelope?: { ok: boolean; kind: string; data: unknown; issues?: string[] };
+  text: string;
+}
+
+export function oc(args: string[]): OcResult {
+  const p = Bun.spawnSync(["ocproxy", ...args], { stdout: "pipe", stderr: "pipe" });
+  const text = `${String(p.stdout)}${String(p.stderr)}`.trim();
+  let envelope: OcResult["envelope"];
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === "object" && "ok" in parsed) envelope = parsed;
+  } catch {}
+  return { ok: p.exitCode === 0, envelope, text };
+}
+
+export function ocproxyInstalled(): boolean {
+  return Bun.spawnSync(["which", "ocproxy"], { stdout: "pipe" }).exitCode === 0;
+}
+
+export function serviceUp(): boolean {
+  const r = oc(["service", "status"]);
+  return r.ok || /http:\/\/127\.0\.0\.1/.test(r.text);
+}
+
+export function ensureService(): boolean {
+  if (serviceUp()) return true;
+  const r = oc(["service", "start"]);
+  if (!r.ok) {
+    msg.fail(`ocproxy service start failed: ${r.text.split("\n")[0]?.slice(0, 80)}`);
+    return false;
+  }
+  msg.ok("ocproxy service started");
+  return true;
+}
+
+export function enabledUpstreams(): string[] {
+  const r = oc(["upstream", "list", "--json"]);
+  if (r.envelope?.data) {
+    const data = r.envelope.data as Array<{ name?: string; enabled?: boolean | string }> | { upstreams?: Array<{ name?: string; enabled?: boolean | string }> };
+    const rows = Array.isArray(data) ? data : (data.upstreams ?? []);
+    return rows
+      .filter((u) => u.enabled === true || u.enabled === "yes" || u.enabled === "true")
+      .map((u) => u.name!)
+      .filter(Boolean);
+  }
+  // human fallback: table rows "name  ...  yes"
+  return r.text
+    .split("\n")
+    .map((l) => l.trim().split(/\s{2,}/)[0])
+    .filter((n) => n && !/^[─│|+-]/.test(n) && !/name|upstream/i.test(n));
+}
+
+export function tokenExists(name: string): boolean {
+  const r = oc(["token", "list", "--json"]);
+  const data = r.envelope?.data as Array<{ name?: string }> | { tokens?: Array<{ name?: string }> } | null;
+  const rows = Array.isArray(data) ? data : ((data as { tokens?: Array<{ name?: string }> })?.tokens ?? []);
+  const inJson = rows.some((t) => t.name === name);
+  return inJson || new RegExp(`(^|\\s)${name}(\\s|$)`).test(r.text);
+}
+
+export interface MintResult {
+  ok: boolean;
+  secret?: string;
+  error?: string;
+}
+
+// mint a client token; let ocproxy generate the secret (shown once) and capture it
+export function mintToken(name: string, upstream: string): MintResult {
+  if (tokenExists(name)) {
+    return { ok: false, error: `token '${name}' already exists — remove it first: ocproxy token remove ${name}` };
+  }
+  const r = oc(["token", "add", name, "--providers", upstream, "--json"]);
+  const data = r.envelope?.data as { token?: string } | null;
+  if (data?.token) return { ok: true, secret: data.token };
+  // human fallback: "token  <secret>" row
+  const m = r.text.match(/token\s+([A-Za-z0-9_.\-]{16,})/);
+  if (m) return { ok: true, secret: m[1] };
+  return { ok: false, error: r.text.split("\n").slice(-2).join(" | ").slice(0, 120) };
+}
+
+export function addUpstream(name: string, type: string, baseUrl: string, apiKey: string): { ok: boolean; error?: string } {
+  if (enabledUpstreams().includes(name)) return { ok: true }; // idempotent
+  const r = oc(["upstream", "add", name, "--type", type, "--base-url", baseUrl, "--api-key", apiKey]);
+  if (!r.ok) return { ok: false, error: r.text.split("\n").slice(-1)[0]?.slice(0, 120) };
+  return { ok: true };
+}

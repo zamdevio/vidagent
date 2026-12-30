@@ -7,6 +7,7 @@ import { installCommand } from "./commands/install";
 import { uninstallCommand } from "./commands/uninstall";
 import { upgradeCommand } from "./commands/upgrade";
 import { doctorCommand } from "./commands/doctor";
+import { wireCommand } from "./commands/wire";
 import { helpIndex, helpFor } from "./help";
 import { VERSION } from "./version";
 import { banner, fmt, uiError } from "./ui";
@@ -75,7 +76,7 @@ try {
     }
   }
 
-  const ALIAS: Record<string, string> = { i: "install", uni: "uninstall", up: "upgrade", ver: "version" };
+  const ALIAS: Record<string, string> = { i: "install", uni: "uninstall", up: "upgrade", ver: "version", wire: "wire" };
   const command = ALIAS[cmd] ?? cmd;
 
   switch (command) {
@@ -102,6 +103,9 @@ try {
     }
     case "uninstall":
       await uninstallCommand(args.filter((a) => a !== "--yes"));
+      break;
+    case "wire":
+      await wireCommand(args);
       break;
     case "upgrade": {
       const f = parseFlags(args);
