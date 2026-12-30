@@ -5,11 +5,10 @@ import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildInstallPlan, type Platform } from "../engine/plan";
 import { probeComponent } from "../engine/health";
 import { runAction, lastMeaningful } from "../engine/runner";
-import { dockerPullAndRun, handleDockerFailure, daemonAlive } from "../engine/docker";
+import { runDockerComponent, daemonAlive, diagnose } from "../engine/docker";
 import { readConfig, writeUserConfigSafely, wireMcpServers, mcpSpecsFor } from "../engine/config";
 import { backupUserFile } from "../engine/backup";
 import { detectPM, isLockError, lockHint } from "../engine/pm";
-import { diagnose } from "../engine/docker";
 import { pickLane, presetComponents } from "./lane";
 import { laneById } from "@vidagent/core";
 import { section, row, footer, msg, askConfirm, isTTY, fmt } from "../ui";
@@ -131,38 +130,10 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     let lastOut = "";
     for (const action of step.actions) {
       let r;
-      if (step.kind === "docker" && action.type === "docker-run" && !daemonAlive()) {
-        row("warn", step.id, "docker daemon not running");
-        stepOk = false;
-        lastOut = "Cannot connect to the Docker daemon";
-        break;
-      }
       if (step.kind === "docker" && action.type === "docker-run") {
-        const comp = manifest.optional.find((c) => c.id === step.id) as
-          { image?: string; port?: string; sourceRepo?: string; localTag?: string } | undefined;
-        const image = comp?.image ?? action.pkg!;
-        const runArgs: string[] = [];
-        if (comp?.port) runArgs.push("-p", comp.port);
-        runArgs.push("-v", "yabbe-data:/data");
-        const dr = await dockerPullAndRun(image, runArgs);
-        r = { ok: dr.ok, output: dr.output };
-        // registry image unavailable/private -> offer a local build from source
-        if (!r.ok && dr.diagnosis && !dr.diagnosis.daemon && comp?.sourceRepo && comp?.localTag) {
-          const tag = comp.localTag;
-          msg.warn("registry image unavailable - offer: build locally from source");
-          const go = flags.yes || (isTTY() ? await (await import("../ui")).askConfirm(`Build ${tag} from ${comp.sourceRepo}? (can take minutes)`) : false);
-          if (go) {
-            const { buildFromSource } = await import("../engine/docker");
-            const b = await buildFromSource(comp.sourceRepo, tag);
-            if (b.ok) {
-              const run2 = await (await import("../engine/docker")).dockerRun(tag, runArgs);
-              r = { ok: run2.ok, output: run2.output };
-            } else {
-              lastOut = b.output;
-            }
-          }
-        }
-        if (!r.ok) diagnose(r.output);
+        const comp = manifest.optional.find((c) => c.id === step.id);
+        r = await runDockerComponent(comp, { autoYes: Boolean(flags.yes) });
+        if (!r.ok && isLockError(r.output)) msg.warn(lockHint());
       } else {
         r = await runAction(action, { pm });
         if (!r.ok && isLockError(r.output)) msg.warn(lockHint());

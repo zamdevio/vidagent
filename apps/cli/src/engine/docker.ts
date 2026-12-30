@@ -81,6 +81,111 @@ export async function dockerPullAndRun(
   return { ...run, diagnosis: run.ok ? undefined : diagnoseDockerFailure(run.output) };
 }
 
+
+// build an image locally from its git repo (fallback when the registry image
+// is unavailable/private): clone --depth 1 -> docker build -t <tag>.
+export async function buildFromSource(
+  repoUrl: string, imageTag: string
+): Promise<{ ok: boolean; output: string }> {
+  const tmp = `/tmp/vidagent-build-${Date.now()}`;
+  row("run", "clone", repoUrl.split("/").at(-1)?.replace(".git", "") ?? repoUrl);
+  const clone = Bun.spawn(["git", "clone", "--depth", "1", repoUrl, tmp], { stdout: "pipe", stderr: "pipe" });
+  await new Response(clone.stdout).text();
+  await new Response(clone.stderr).text();
+  if ((await clone.exited) !== 0) return { ok: false, output: "clone failed" };
+  if (!existsSync(join(tmp, "Dockerfile"))) return { ok: false, output: "repo has no Dockerfile" };
+  row("run", "build", `${imageTag} (this can take minutes)`);
+  const build = Bun.spawn(["docker", "build", "-t", imageTag, tmp], { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+  const out = `${await new Response(build.stdout).text()}${await new Response(build.stderr).text()}`;
+  const code = await build.exited;
+  const last = out.split("\n").filter(Boolean).at(-1) ?? "";
+  row(code === 0 ? "ok" : "fail", "build", last.slice(0, 72));
+  return { ok: code === 0, output: out };
+}
+
+
+// ── runDockerComponent: the stable-method ladder for docker components ──────
+// method 1: registry pull (fast when the image is public)
+//   - auth-denied -> offer ghcr login -> retry pull
+// method 2: build from source (when the registry image is unavailable/private)
+// method 3: honest skip with guidance
+export interface DockerComponent {
+  image: string;
+  container?: string;
+  port?: string;
+  sourceRepo?: string;
+  localTag?: string;
+}
+
+export async function runDockerComponent(
+  comp: DockerComponent | undefined,
+  opts: { autoYes?: boolean } = {}
+): Promise<{ ok: boolean; output: string }> {
+  const image = comp?.image ?? "";
+  if (!daemonAlive()) {
+    row("warn", "docker", "daemon not running - start Docker Desktop (or: sudo systemctl start docker)");
+    return { ok: false, output: "daemon down" };
+  }
+
+  const runArgs: string[] = [];
+  if (comp?.port) runArgs.push("-p", comp.port);
+  const volName = `${comp?.container ?? "vidagent"}-data`;
+  runArgs.push("-v", `${volName}:/data`);
+
+  // method 1: registry pull
+  const pull = await dockerPull(image);
+  if (pull.ok) {
+    const run = await dockerRun(image, runArgs);
+    if (run.ok) return { ok: true, output: run.output };
+    return { ok: false, output: run.output };
+  }
+
+  const d = diagnoseDockerFailure(pull.output);
+
+  // fixable auth -> offer login -> retry pull
+  if (d.auth && isTTY()) {
+    msg.warn("ghcr.io needs a one-time login (the token is stored by docker itself)");
+    const go = opts.autoYes ? true : await askConfirm("Log in to ghcr.io now and retry?");
+    if (go) {
+      const username = await (await import("../ui")).askLine("GitHub username", "");
+      const t = await clack.password({ message: "PAT (read:packages)" });
+      if (!clack.isCancel(t)) {
+        row("run", "docker login", "ghcr.io");
+        const login = dockerLoginGHCR(String(username), String(t));
+        if (login.ok) {
+          row("ok", "docker login", "ghcr.io");
+          const pull2 = await dockerPull(image);
+          if (pull2.ok) {
+            const run = await dockerRun(image, runArgs);
+            return { ok: run.ok, output: run.output };
+          }
+        } else {
+          msg.fail(`docker login failed: ${login.output.split("\n").at(-1)?.slice(0, 80)}`);
+        }
+      }
+    }
+  }
+
+  // method 2: build from source (stable path when the image is private/unpublished)
+  if (comp?.sourceRepo && comp?.localTag) {
+    msg.warn("registry image unavailable - building locally from source");
+    const built = await buildFromSource(comp.sourceRepo, comp.localTag);
+    if (built.ok) {
+      const run = await dockerRun(comp.localTag, runArgs);
+      if (run.ok) {
+        msg.ok(`running ${comp.localTag} (built locally)`);
+        return { ok: true, output: run.output };
+      }
+      return { ok: false, output: run.output };
+    }
+    return { ok: false, output: built.output };
+  }
+
+  // method 3: honest skip
+  row("warn", "docker", d.hint);
+  return { ok: false, output: pull.output };
+}
+
 // diagnosis + in-flow ghcr login. clack owns raw mode and renders username/PAT
 // properly (fixes the askLine-vs-clack stdin race that ate the username prompt).
 export async function handleDockerFailure(
