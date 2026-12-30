@@ -1,121 +1,61 @@
-# Phase 008 — Distribution pipeline v2 (npm + platform artifacts + installers + self-upgrade)
+# Phase — distribution pipeline
 
-**Status: PLANNED — execute after stage 2 (engine parity). Modeled 1:1 on ocproxy's
-pipeline (.github/workflows/release.yml + scripts/install.sh|install.ps1 + upgrade.ts).**
+**Status: BUILT (2026-12-30) — CI + installers + npm readiness done. Release test pending.**
 
-## Goal
-`vidagent` becomes installable and upgradable exactly like ocproxy:
+## What's built
+
+### release.yml (`.github/workflows/release.yml`)
+Three jobs, ocproxy model:
+1. **verify** — install → version sync check → typecheck → test → build with version injection → npm pack → validate tarball (name, version matches tag, no workspace deps)
+2. **github-release** — 5-target compile (linux-x64/arm64, darwin-x64/arm64, win32-x64) with `--define __VIDAGENT_VERSION__` injection → archives → SHA256SUMS → notes.mjs → `gh release create|edit --clobber`
+3. **publish-npm** — npm trusted publishing (`id-token: write`, provenance) from the verified tarball
+
+### scripts/release/
+- **notes.mjs** — release notes from commits since previous tag (note.txt override supported), categorized by type
+- **sync.mjs** — `--verify` (all package versions aligned) / sync from root
+
+### scripts/install.sh + scripts/install.ps1
+- arch detect (`uname -m` / `PROCESSOR_ARCHITECTURE`), platform archive pick
+- SHA256 verify against SHA256SUMS
+- bin-dir prompts (default: `~/.local/bin` / `%LOCALAPPDATA%\vidagent`)
+- PATH management (bash/zsh profile line, fish hint, win32 User PATH)
+- retries, existing-install check, version pinning via `--version`
+
+### version injection
+`bun build --define '__VIDAGENT_VERSION__:"x.y.z"'` at compile time — the standalone
+binary carries the release version without reading package.json at runtime.
+Repo dev (bun link) reads `apps/cli/package.json` directly (hot-reloads).
+
+### npm package (`apps/cli/package.json`)
+- name: **vidagent** (bare, already reserved by zamdev)
+- bin: `dist/cli.js` (bundled, workspace deps inlined by bun build)
+- `files`: `dist/` only (no source, no tests, no manifest)
+- `prepublishOnly`: builds + injects version from package.json
+
+## Release ritual
+
+```bash
+# 1. bump the version (source of truth: apps/cli/package.json)
+node scripts/release/sync.mjs --verify  # after bumping all package.jsons
+
+# 2. commit + tag + push
+git add -A && git commit -m "release: v1.0.4"
+git tag v1.0.4 && git push origin main && git push origin v1.0.4
+# CI: verify → github-release (5 artifacts + SHA256SUMS) → publish-npm
+
+# 3. users upgrade
+vidagent upgrade --apply   # or: npm install -g vidagent@latest
 ```
-curl -fsSL https://raw.githubusercontent.com/zamdevio/vidagent/main/scripts/install.sh | bash
-# or on win32:
-irm https://raw.githubusercontent.com/zamdevio/vidagent/main/scripts/install.ps1 | iex
-vidagent upgrade --apply
-```
-...plus npm availability and per-platform GitHub release artifacts.
 
-## Findings (ocproxy pipeline anatomy — the pattern to mirror)
+## What's left to verify (on first release)
+- [ ] CI runs green end-to-end (verify → github-release → publish-npm)
+- [ ] `curl -fsSL .../install.sh | bash` on a fresh linux box
+- [ ] `install.ps1` on a fresh win32
+- [ ] `vidagent upgrade --apply` moves to the next release
+- [ ] npm package installs and runs (`npm i -g vidagent && vidagent doctor`)
 
-### release.yml = 3 jobs
-1. **verify** (ubuntu): `pnpm install --frozen-lockfile` → `versions:verify` (tag ==
-   package version, via `scripts/release/sync.mjs --verify`) → typecheck → test →
-   build cli+web → `pnpm pack` → **validate the tarball**: no `workspace:` deps left,
-   package name + version match the tag, `dist/web/index.html` is inside the package
-2. **github-release**: `bun build --compile` per target → package archives
-   (`tar -czf name.tar.gz <binary> web` for linux/mac, `zip` for windows) →
-   **SHA256SUMS** → notes via `scripts/release/notes.mjs` (note.txt override if its
-   version matches the tag, else commits since previous release) → `gh release
-   create|edit --clobber` (idempotent re-runs)
-3. **publish-npm**: setup-node + **npm trusted publishing** (`id-token: write`,
-   `npm install -g npm@latest`) → publish from the verified artifact
-
-### Assets (5 targets — matches bun compile support)
-```
-ocproxy-darwin-arm64.tar.gz   ocproxy-darwin-x64.tar.gz
-ocproxy-linux-arm64.tar.gz    ocproxy-linux-x64.tar.gz
-ocproxy-windows-x64.zip       (+ SHA256SUMS)
-```
-~38–52 MB each (bun runtime embedded — that's the standalone promise).
-x86 32-bit: not a bun target, out of scope. windows-arm64: upstream notes x64 +
-emulation instead (install.ps1 detects ARM64 and says so).
-
-### install.sh / install.ps1 features
-- arch detect (`uname -m` / `$env:PROCESSOR_ARCHITECTURE`), platform archive pick
-- deps check (curl + sha256 tool with sha256sum/shasum/openssl fallbacks)
-- SHA256 verification against SHA256SUMS
-- prompts for `--bin-dir` (default `~/.local/bin`) and `--web-dir`
-  (`~/.local/share/<name>/web`), `--yes` keeps defaults; env-var equivalents
-- PATH management (adds bin-dir for later terminals, prints current-session command)
-- reports existing installs, replaces them; network retries with backoff
-
-### upgrade command (in-CLI)
-`upgrade` checks latest release; `upgrade --apply` downloads the platform archive,
-verifies, swaps the binary (log next to target: `upgrade.log`), restarts service.
-
-## vidagent design
-
-### npm
-- **publish as bare `vidagent`** — verified available on registry.npmjs.org (404 today).
-  Also claim `@zamdevio/vidagent` as a safety alias later if wanted.
-- Source edition needing Bun (ocproxy model). Optional later upgrade:
-  `optionalDependencies` per-platform binaries (esbuild pattern) — not a blocker.
-- **Reserve the name early**: publish a 0.0.1 placeholder once the package.json is
-  shaped, so `vidagent` doesn't get squatted while we build.
-  **Progress 2026-12-29:** `pkgclaim create vidagent` done → claim package at
-  `~/Npm/vidagent` (0.0.1, MIT, cli stub, description + homepage point at the repo).
-  **Name RESERVED:** `vidagent@0.0.0-stage` published under `zamdev`. NOTE: npmjs itself
-  creates the `0.0.0-stage` stub placeholder during its web-auth publish flow (npm-side
-  behavior, not a pkgclaim bug) — it resolves/promotes as the real version publishes.
-  Finish in the authed terminal when convenient: `pkgclaim publish vidagent -y` →
-  `npm dist-tag add vidagent@0.0.1 latest`.
-
-### release.yml v2 (replace today's single-job workflow)
-```
-verify:         bun install (frozen lockfile) -> versions:verify (VERSION ==
-                apps/cli/package.json version == tag) -> tsc typecheck -> bun test ->
-                build apps/cli + apps/web -> pack npm tarball -> validate tarball
-                (name/version/tag match, no workspace: deps, dist/web/index.html present)
-github-release: compile 5 targets (bun build --compile) -> package archives
-                (tar.gz: vidagent-linux-x64, linux-arm64, darwin-x64, darwin-arm64;
-                zip: vidagent-windows-x64) each with binary + web/ -> SHA256SUMS ->
-                notes.mjs -> gh release create|edit --clobber
-publish-npm:    setup-node + trusted publishing -> npm publish vidagent
-```
-- Cross-compiling all targets from one ubuntu runner works (ocproxy does it — no matrix needed)
-- `scripts/release/notes.mjs` + `sync.mjs --verify`: port from ocproxy, s/ocproxy/vidagent/
-
-### Asset bundling (the standalone promise)
-- `apps/web` build output → `apps/cli/dist/web` → **shipped in every archive** as `web/`
-- Installer copies to the platform web-dir; the binary serves the dashboard from there
-- Placeholder `dist/web/index.html` from day 1 (stage 3 fills it) so the pipeline
-  contract holds before the dashboard exists
-- `vidagent doctor` gains a web-assets check (missing → restore command, ocproxy's
-  `pair assets --install` pattern)
-
-### upgrade (CLI-native)
-- `vidagent upgrade` / `upgrade --apply` — same UX as ocproxy
-- Platform archive for the running target, SHA256SUMS verification, swap binary,
-  `upgrade.log` next to target
-- Replaces the PSD1-era zip-sync self-upgrade for the portable edition; the win32
-  edition keeps its own upgrade until stage-4 parity
-- The tags-API feed (decision 0003) stays — no Releases-API dependency
-
-### installers
-- `scripts/install.sh` + `scripts/install.ps1`: port ocproxy's, defaults
-  `--bin-dir ~/.local/bin` / `%LOCALAPPDATA%\vidagent`, web-dir
-  `~/.local/share/vidagent/web` / `%LOCALAPPDATA%\vidagent\web`, `--yes`/`-Yes`
-- win32 note: ARM64 machines get the x64 build + emulation message (match ocproxy)
-
-## Sequencing
-1. **Stage 2 first** (engine parity: install/uninstall/doctor/upgrade commands in the
-   Bun CLI) — distribution without a working install command is pointless
-2. Pipeline v2 (this phase) — verify+github-release jobs first (npm publish last)
-3. **Reserve `vidagent` on npm** before stage 2 completes
-4. install.sh/ps1 + upgrade command
-5. v2.0.0 tag = first fully distributed release
-
-## Acceptance
-- Fresh linux box: `curl | bash` → `vidagent doctor` runs standalone (no bun/node)
-- Same on win32 with install.ps1
-- `vidagent upgrade --apply` moves to the next release and verifies SHA256
-- npm: `npm i -g vidagent` works where Bun exists
-- Release page shows 5 archives + SHA256SUMS + generated notes for every tag
+## npm trusted publishing setup (one-time, manual)
+1. npmjs.com → account settings → Publishing → "Trusted Publisher"
+2. Add: repo `zamdevio/vidagent`, workflow `release.yml`
+3. The package name `vidagent` is already owned by zamdev (0.0.1 published via pnpm)
+4. The CI publishes using OIDC — no NPM_TOKEN needed (npm >= 11.5.1 required)
