@@ -112,6 +112,7 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
 
   // ── apply: survive failures, ask to continue (TTY) / auto (--yes) ──
   section("applying");
+  const autoYes = Boolean(flags.yes);
   const failed: Array<{ id: string; output: string }> = [];
   const failedSet = new Set<string>();
   for (const step of plan.steps) {
