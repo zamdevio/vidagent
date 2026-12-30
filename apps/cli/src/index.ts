@@ -10,6 +10,7 @@ import { upgradeCommand } from "./commands/upgrade";
 import { doctorCommand } from "./commands/doctor";
 import { wireCommand } from "./commands/wire";
 import { configCommand } from "./commands/config";
+import { aboutCommand } from "./commands/about";
 import { helpIndex, helpFor } from "./help";
 import { VERSION } from "./version";
 import { banner, fmt, uiError } from "./ui";
@@ -57,8 +58,9 @@ const wantsHelp = args.includes("-h") || args.includes("--help");
 
 // bare invocation: description + commands (not just a version line)
 if (!cmd) {
-  console.log(ABOUT);
-  console.log("\n" + helpIndex());
+  await aboutCommand();
+  console.log("");
+  console.log(helpIndex());
   process.exit(0);
 }
 
@@ -94,7 +96,7 @@ try {
       console.log(`vidagent ${VERSION}`);
       break;
     case "about":
-      console.log(ABOUT);
+      await aboutCommand();
       break;
     case "doctor":
       await doctorCommand();

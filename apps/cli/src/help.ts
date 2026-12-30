@@ -147,9 +147,11 @@ export const COMMANDS: Record<string, CmdHelp> = {
   },
 };
 
+const GH = "https://github.com/zamdevio/vidagent";
+
 export function helpIndex(): string {
   const lines = [
-    `vidagent ${VERSION}`,
+    fmt.bold("vidagent") + fmt.dim(" — free local video editing with AI agents"),
     "",
     fmt.bold("Usage:"),
     `  ${C("vidagent")} <command> [options]`,
@@ -158,6 +160,9 @@ export function helpIndex(): string {
     ...Object.values(COMMANDS).map(
       (c) => `  ${C(c.name.padEnd(10))} ${c.summary}`
     ),
+    "",
+    fmt.bold("Docs:"),
+    `  ${C(GH)}`,  // gh link - not every user has the repo locally
     "",
     fmt.dim(`Run 'vidagent help <command>' for one command. 'vidagent help' lists all.`),
   ];

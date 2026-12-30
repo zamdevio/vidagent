@@ -157,6 +157,27 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     msg.info("start/restart OpenCode - the MCP tools appear in its roster");
   }
 
+  // next-steps guidance per lane (so the user can continue right after install)
+  section("next steps");
+  const lane = flags.lane ?? (isTTY() ? "(chosen)" : null);
+  const wireable = plan.steps.filter((s) => s.id === "claudedriver" || s.id === "codexdriver").map((s) => s.id);
+  const steps: string[] = [];
+  if (plan.steps.some((s) => s.id === "opencode")) {
+    steps.push("run 'opencode' in a project folder — the MCP tools are in its roster");
+    steps.push("talk: 'trim the first 10 seconds of <file> and add a title'");
+  }
+  if (wireable.length) {
+    for (const w of wireable) {
+      if (w === "claudedriver") steps.push("vidagent wire claude — connect Claude Code through the hub");
+      if (w === "codexdriver") steps.push("vidagent wire codex — connect Codex through the hub");
+    }
+  }
+  if (plan.steps.some((s) => s.id === "yabbe")) {
+    steps.push("yabbe: docker login ghcr.io first, then re-run 'vidagent install'");
+  }
+  steps.push("vidagent doctor — verify everything");
+  for (const st of steps) msg.info(st);
+
   footer([failed.length ? fmt.yellow("partial") : fmt.green("complete")], performance.now() - t0);
 }
 

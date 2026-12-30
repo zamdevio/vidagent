@@ -8,7 +8,7 @@ vidagent sets up a **local video editing stack** (cuthol, agentcut, kinocut — 
 that run FFmpeg and HTML motion graphics on your machine) and helps you pick a **brain
 lane**: the AI agent client that drives those servers.
 
-Two free ways to get the brain — details in [brain-lane.md](brain-lane.md):
+Two free ways to get the brain — details in [brain-lane.md](https://github.com/zamdevio/vidagent/blob/main/docs/brain-lane.md):
 
 | Lane | What | Cost |
 |---|---|---|
@@ -49,7 +49,7 @@ and save next to the original.
 
 3. Watch the agent call the editing tools. Output lands next to your source.
 
-More prompts, easy → heavy: [examples.md](examples.md).
+More prompts, easy → heavy: [examples.md](https://github.com/zamdevio/vidagent/blob/main/docs/examples.md).
 
 ## Check your setup anytime
 
@@ -97,4 +97,4 @@ Protected tools (uv, docker, node) are never blanket-removed — they host other
 
 ## When something's off
 
-`vidagent doctor` names the problem. Deeper digging: [troubleshooting.md](troubleshooting.md).
+`vidagent doctor` names the problem. Deeper digging: [troubleshooting.md](https://github.com/zamdevio/vidagent/blob/main/docs/troubleshooting.md).
