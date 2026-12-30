@@ -164,8 +164,8 @@ export function helpIndex(): string {
       .filter((c) => c.name !== "about") // dedicated printer, not a workflow command
       .map((c) => {
         const alias = ALIASES[c.name];
-        const nameCol = alias ? `${fmt.alias(alias + "|")}${C(c.name)}` : C(c.name);
-        return `  ${nameCol.padEnd(14)} ${c.summary}`;
+        const nameCol = alias ? `${fmt.green(alias)}${fmt.dim("|")}${C(c.name)}` : C(c.name);
+        return `  ${nameCol.padEnd(16)} ${c.summary}`;
       }),
     "",
     fmt.bold("Docs:"),

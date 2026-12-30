@@ -6,6 +6,7 @@ import { buildInstallPlan, type Platform } from "../engine/plan";
 import { probeComponent } from "../engine/health";
 import { runAction, lastMeaningful } from "../engine/runner";
 import { readConfig, writeUserConfigSafely, wireMcpServers, mcpSpecsFor } from "../engine/config";
+import { backupUserFile } from "../engine/backup";
 import { detectPM, isLockError, lockHint } from "../engine/pm";
 import { diagnose } from "../engine/docker";
 import { pickLane, presetComponents } from "./lane";
@@ -31,6 +32,7 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
 
   // lane preset narrows the selection (unless explicit ids given)
   let selected = flags.selected;
+  let chosenLane: string | null = flags.lane ?? null;
   if (!selected?.length && flags.lane) {
     const preset = laneById(flags.lane);
     if (!preset) {
@@ -38,10 +40,14 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
       return;
     }
     selected = presetComponents(preset);
+    chosenLane = flags.lane;
   }
   if (!selected?.length && isTTY()) {
     const preset = await pickLane();
-    if (preset) selected = presetComponents(preset);
+    if (preset) {
+      selected = presetComponents(preset);
+      chosenLane = preset.id;
+    }
   }
 
   const plan = buildInstallPlan(manifest, { platform, selected, force: flags.force });
@@ -54,7 +60,7 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   section(`plan — ${platformLabel(platform, distro)}`);
   const byId = new Map([...manifest.core, ...manifest.optional].map((c) => [c.id, c]));
   for (const step of plan.steps) {
-    if (step.actions.length === 0) {
+    if (step.actions.length === 0 && step.kind === "uvx") {
       step.status = "none";
       step.healthDetail = "runtime-fetched on use";
     } else {
@@ -149,11 +155,14 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   if (!succeededIds.includes("cuthol")) succeededIds.push("cuthol"); // core: always wired
   const mcpSpecs = mcpSpecsFor(new Set(succeededIds), platform);
   if (mcpSpecs.length) {
+    const cfgPath = (await import("../engine/config")).OPENCODE_CONFIG_PATH();
+    const bak = backupUserFile(cfgPath);
+    if (bak.saved) row("ok", "backup", bak.path ?? "");
+    else msg.info(`backup skipped: ${bak.reason}`);
     const cfg = readConfig();
     wireMcpServers(cfg, mcpSpecs);
     const w = writeUserConfigSafely(cfg);
     row("ok", "mcp", `${mcpSpecs.map((s) => s.id).join(", ")} wired into OpenCode config`);
-    if (w.backup) msg.info(`backup of your previous config: ${w.backup}`);
     msg.info("start/restart OpenCode - the MCP tools appear in its roster");
   }
 

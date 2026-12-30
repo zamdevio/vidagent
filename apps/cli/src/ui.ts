@@ -19,7 +19,7 @@ export const fmt = {
   magenta: (s: string) => c("35", s),
   head: (s: string) => c("1;36", s),   // bright cyan: component names
   cmd: (s: string) => c("90", s),      // bright-black: commands being run
-  alias: (s: string) => c("2;33", s),  // dim amber: alias column
+  alias: (s: string) => c("32", s),    // green: short aliases
 };
 
 export const sym = { ok: "✓", fail: "✗", warn: "⚠", skip: "○", run: "→", wait: "◌", info: "·" };
