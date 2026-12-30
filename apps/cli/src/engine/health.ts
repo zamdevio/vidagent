@@ -1,6 +1,9 @@
 // apps/cli/src/engine/health.ts - component health probing (Ensure-Tool parity).
 // Install flow: probe first -> healthy steps SKIP, present-but-broken RECOVER,
 // absent INSTALL. No duplicate work on stable builds.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 export interface Health {
   present: boolean;
   healthy: boolean;
@@ -32,10 +35,6 @@ function probeCmd(id: string, kind: string): string[] | null {
       return ["claude", "--version"];
     case "codexdriver":
       return ["codex", "--version"];
-    case "uvx":
-      return ["uv", "--version"];
-    case "docker":
-      return ["docker", "info"];
     case "npm":
     case "tool":
     case "speech":
@@ -46,24 +45,33 @@ function probeCmd(id: string, kind: string): string[] | null {
 }
 
 export function probeComponent(id: string, kind: string, container?: string): Health {
+  // uvx and docker kinds probe their RUNTIME, not a binary on PATH
+  if (kind === "uvx") {
+    const uv = which("uv");
+    return uv
+      ? { present: true, healthy: true, detail: "runtime-fetched via uv" }
+      : { present: false, healthy: false, detail: "uv not installed" };
+  }
+  if (kind === "docker") {
+    if (!which("docker")) return { present: false, healthy: false, detail: "docker not installed" };
+    if (!container) return { present: true, healthy: false, detail: "no container specified" };
+    const r = run(["docker", "ps", "--filter", `name=${container}`, "--format", "{{.Names}}"]);
+    const running = r.out.includes(container);
+    return {
+      present: true, healthy: running,
+      detail: running ? `container ${container} running` : `container ${container} not running`,
+    };
+  }
+
   const bin = kind === "claudedriver" ? "claude" : kind === "codexdriver" ? "codex" : id;
   const path = which(bin);
   if (!path) return { present: false, healthy: false, detail: "not found on PATH" };
 
   switch (kind) {
-    case "uvx":
-      // the tool itself is runtime-fetched; health = uv exists
-      return { present: true, healthy: true, detail: "runtime-fetched via uv" };
-    case "docker": {
-      if (!container) return { present: true, healthy: false, detail: "no container specified" };
-      const r = run(["docker", "ps", "--filter", `name=${container}`, "--format", "{{.Names}}"]);
-      const running = r.out.includes(container);
-      return { present: true, healthy: running, detail: running ? "container running" : "container not running" };
-    }
     case "speech": {
-      // parakeet lands in ~/.cache/hyperframes/parakeet (whisper would use ~/.cuthol/local-speech)
-      const installed = existsSync(`${process.env.HOME}/.cache/hyperframes/parakeet`) ||
-                        existsSync(`${process.env.HOME}/.cuthol/local-speech`);
+      // parakeet lands in ~/.cache/hyperframes/parakeet (whisper: ~/.cuthol/local-speech)
+      const installed = existsSync(join(homedir_safe(), ".cache", "hyperframes", "parakeet")) ||
+                        existsSync(join(homedir_safe(), ".cuthol", "local-speech"));
       return { present: true, healthy: installed, detail: installed ? "engine installed" : "engine not downloaded - vidagent install --id speech" };
     }
     default: {
@@ -82,4 +90,8 @@ export function probeComponent(id: string, kind: string, container?: string): He
       };
     }
   }
+}
+
+function homedir_safe(): string {
+  return process.env.HOME ?? "/";
 }
