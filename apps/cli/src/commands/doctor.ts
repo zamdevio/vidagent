@@ -54,7 +54,7 @@ export async function doctorCommand(): Promise<void> {
   const laneB = which("ocproxy");
   if (laneA) rows.push({ check: "lane A (opencode)", result: "ok", detail: version("opencode") });
   else rows.push({ check: "lane A (opencode)", result: "skip", detail: "not installed (optional)" });
-  if (laneB) rows.push({ check: "lane B (ocproxy)", result: "ok", detail: version("ocproxy") });
+  if (laneB) rows.push({ check: "lane B (ocproxy)", result: "ok", detail: version("ocproxy", ["version"]) });
   else rows.push({ check: "lane B (ocproxy)", result: "skip", detail: "not installed (optional)" });
   if (!laneA && !laneB) {
     rows.push({ check: "brain lane", result: "fail", detail: "NEITHER lane present - install opencode (A) or ocproxy (B)" });
