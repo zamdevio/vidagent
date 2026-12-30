@@ -1,7 +1,7 @@
 // apps/cli/src/engine/runner.ts - executes plan actions with live, compact output.
 // Streams output, filters noise (npm warn walls), shows progress for downloads,
 // and escalates failures to an interactive continue/stop prompt (unless --yes).
-import { section, row, cmdLine, outLine, msg, askConfirm, isTTY, fmt } from "../ui";
+import { cmdLine, outLine, msg, askConfirm, isTTY, fmt } from "../ui";
 
 const NOISE = [
   /^npm warn install-scripts/i,
@@ -52,9 +52,10 @@ function streamProcess(proc: Bun.Subprocess<"ignore", "pipe", "pipe">): Promise<
   })();
 }
 
-export async function runAction(a: {
-  type: string; pkg?: string; url?: string; lines?: string[];
-}, opts: { autoYes?: boolean } = {}): Promise<RunResult> {
+export async function runAction(
+  a: { type: string; pkg?: string; url?: string; lines?: string[] },
+  opts: { autoYes?: boolean; pm?: { name: string; args: string[] } | null } = {}
+): Promise<RunResult> {
   switch (a.type) {
     case "note":
       for (const l of a.lines ?? []) msg.info(l);
@@ -79,11 +80,16 @@ export async function runAction(a: {
   }
 
   const [cmd, ...args] =
-    a.type === "npm-install" ? ["npm", "install", "-g", a.pkg!] :
-    a.type === "apt" ? ["sudo", "-n", "apt", "install", "-y", a.pkg!] :
-    a.type === "brew" ? ["brew", "install", a.pkg!] :
-    a.type === "docker-run" ? ["docker", "run", "-d", a.pkg!] :
-    ["bash", "-c", ""]; // script handled below
+    a.type === "npm-install"
+      ? (opts.pm && opts.pm.name !== "npm"
+          ? [...opts.pm.args, a.pkg!]
+          : ["npm", "install", "-g", a.pkg!])
+      : a.type === "apt"
+        ? // -n = never prompt for password; TTY users get sudo's own prompt naturally
+          ["sudo", "-n", "apt", "install", "-y", a.pkg!]
+        : a.type === "brew" ? ["brew", "install", a.pkg!]
+        : a.type === "docker-run" ? ["docker", "run", "-d", a.pkg!]
+        : ["bash", "-c", ""]; // script handled below
 
   if (a.type === "script") {
     const url = a.url!;
@@ -103,6 +109,9 @@ export async function runAction(a: {
 
   const proc = Bun.spawn([cmd, ...args], { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
   const r = await streamProcess(proc);
+  if (r.code !== 0 && cmd === "sudo" && isTTY()) {
+    msg.warn("apt needs your password - run 'vidagent install --yes' from an interactive TTY (it will use sudo's own prompt)");
+  }
   return { ok: r.code === 0, output: r.text };
 }
 

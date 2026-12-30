@@ -70,7 +70,10 @@ try {
     }
   }
 
-  switch (cmd) {
+  const ALIAS: Record<string, string> = { i: "install", uni: "uninstall", up: "upgrade", ver: "version" };
+  const command = ALIAS[cmd] ?? cmd;
+
+  switch (command) {
     case "version":
       console.log(`vidagent ${VERSION}`);
       break;

@@ -1,51 +1,75 @@
-// packages/core/src/lane.ts - brain-lane detection + advice (shared by CLI + web).
-// Decision 0006: lane A (opencode) / lane B (ocproxy); exactly one required.
-import { join } from "node:path";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-
-export interface LaneState {
-  laneA: { installed: boolean; path: string | null };
-  laneB: { installed: boolean; path: string | null; port: number };
-  active: "a" | "b" | "both" | "none";
-  advice: string;
+// packages/core/src/lane.ts - brain-lane presets (shared by CLI and web).
+// A preset = which agent client(s) drive the MCPs + exactly the deps it needs.
+// The installer installs preset deps, not "everything".
+export interface LanePreset {
+  id: string;
+  name: string;
+  summary: string;
+  detail: string[];
+  // component ids from the manifest that this preset requires
+  components: string[];
+  // drivers this preset wires (lane B only)
+  drivers: Array<"claude" | "codex">;
+  needsOcproxy: boolean;
+  badge?: string;
 }
 
-function which(cmd: string): string | null {
-  try {
-    const r = Bun.spawnSync(["which", cmd], { stdout: "pipe", stderr: "pipe" });
-    const out = String(r.stdout).trim();
-    return r.exitCode === 0 && out ? out : null;
-  } catch {
-    return null;
-  }
-}
+export const LANES: LanePreset[] = [
+  {
+    id: "a",
+    name: "OpenCode CLI (built-in free-lane)",
+    summary: "Free to start, zero config. OpenCode drives the MCPs directly.",
+    detail: [
+      "Free-lane is built into OpenCode itself - test the whole workflow at $0.",
+      "Native opencode-go support (OpenCode's own $10/mo plan) when you want more.",
+      "MCP servers are wired into OpenCode's config; you talk in the TUI/Web/Desktop.",
+      "One install, no extra services.",
+    ],
+    components: ["node", "uv", "opencode", "cuthol", "agentcut", "kinocut"],
+    drivers: [],
+    needsOcproxy: false,
+    badge: "recommended first",
+  },
+  {
+    id: "b-claude",
+    name: "ocproxy hub + Claude Code",
+    summary: "Drive the same lanes from Claude Code (anthropic wire via ocproxy).",
+    detail: [
+      "ocproxy routes Claude's anthropic-format requests to free-lane / opencode-go / any provider.",
+      "Claude Code CLI is installed and env-wired to the hub.",
+      "OpenCode optional - the hub serves both.",
+    ],
+    components: ["node", "uv", "cuthol", "agentcut", "kinocut", "ocproxy", "claudedriver"],
+    drivers: ["claude"],
+    needsOcproxy: true,
+  },
+  {
+    id: "b-codex",
+    name: "ocproxy hub + Codex CLI",
+    summary: "Drive the same lanes from Codex (openai wire via ocproxy).",
+    detail: [
+      "ocproxy routes Codex's openai-format requests to your lanes.",
+      "Codex CLI is installed and wired via ~/.codex/config.toml.",
+      "Good when your upstream is openai-compatible (freeai.com and friends).",
+    ],
+    components: ["node", "uv", "cuthol", "agentcut", "kinocut", "ocproxy", "codexdriver"],
+    drivers: ["codex"],
+    needsOcproxy: true,
+  },
+  {
+    id: "b-both",
+    name: "ocproxy hub + Claude and Codex",
+    summary: "Both clients on the same hub - one lane set, every client.",
+    detail: [
+      "Same as the individual hub lanes, plus both drivers.",
+      "One opencode-go plan can power OpenCode + Claude + Codex simultaneously.",
+    ],
+    components: ["node", "uv", "cuthol", "agentcut", "kinocut", "ocproxy", "claudedriver", "codexdriver"],
+    drivers: ["claude", "codex"],
+    needsOcproxy: true,
+  },
+];
 
-export function laneState(): LaneState {
-  const aPath = which("opencode");
-  const bPath = which("ocproxy");
-  const laneA = { installed: Boolean(aPath), path: aPath };
-  const laneB = { installed: Boolean(bPath), path: bPath, port: 7410 };
-  const active = laneA.installed && laneB.installed ? "both" : laneA.installed ? "a" : laneB.installed ? "b" : "none";
-  const advice = {
-    a: "lane A active - OpenCode drives the MCPs; free-lane built in",
-    b: "lane B active - ocproxy hub; mint client tokens for claude/codex in the dashboard",
-    both: "both lanes active - opencode drives directly, ocproxy feeds other clients",
-    none: "no brain lane - run 'vidagent install --id opencode' (lane A, free) or add ocproxy (lane B)",
-  }[active];
-  return { laneA, laneB, active, advice };
-}
-
-// MCP wiring state from the user's real opencode config (lane A's contract)
-export function mcpWiringStatus(configPath?: string): { wired: string[]; missing: string[]; configPath: string } {
-  const path = configPath ?? join(homedir(), ".config", "opencode", "opencode.json");
-  const wanted = ["cuthol", "agentcut", "kinocut", "yabbe"];
-  try {
-    const cfg = JSON.parse(existsSync(path) ? Bun.file(path).text() as unknown as string : "{}");
-    const servers = cfg.mcp?.servers ?? {};
-    const wired = wanted.filter((id) => servers[id]);
-    return { wired, missing: wanted.filter((id) => !servers[id]), configPath: path };
-  } catch {
-    return { wired: [], missing: wanted, configPath: path };
-  }
+export function laneById(id: string | undefined): LanePreset | undefined {
+  return LANES.find((l) => l.id === id);
 }

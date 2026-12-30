@@ -3,6 +3,7 @@
 // (configs, workspaces, caches) is KEPT by default and only removed when
 // explicitly selected (TTY picker), --delete-all, or --data <path> extras.
 import type { Manifest } from "../../../../packages/manifest/src/index";
+import { safetyOf } from "@vidagent/core";
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -47,8 +48,13 @@ export function buildUninstallPlan(m: Manifest, selected: string[]): UninstallIt
     const data: UninstallPart = { actions: [], paths: [] };
     let present = false;
 
+    // manifest dataPaths = user data (kept by default). Protected managers
+    // (uv/docker/node) never get blanket rm of shared dirs - their data entries
+    // are downgraded to notes unless the safety class says solo.
+    const safe = safetyOf(e.id);
+    const protectedManager = safe && safe.cls !== "solo";
     // manifest dataPaths = user data (kept by default)
-    const dataHits = EXISTING(e.dataPaths ?? []);
+    const dataHits = protectedManager ? [] : EXISTING(e.dataPaths ?? []);
     if (dataHits.length) {
       data.paths = dataHits;
       for (const h of dataHits) data.actions.push(`rm -rf ${h}`);
@@ -79,7 +85,10 @@ export function buildUninstallPlan(m: Manifest, selected: string[]): UninstallIt
       case "uv-cache":
         if (which("uv")) {
           present = true;
+          // uv is a package manager hosting other tools - per-tool cache clean only,
+          // never rm of the shared uv cache/store dirs (safety class: manager)
           app.actions.push(`uv cache clean ${e.pkg}`);
+          app.actions.push(`uv tool uninstall ${e.pkg} 2>/dev/null || true`);
         }
         break;
       case "uv-remove":

@@ -10,6 +10,6 @@
     "build": "bun build ./src/index.ts --compile --outfile vidagent"
   },
   "dependencies": {
-    "@clack/prompts": "^1.9.1"
+    "@vidagent/core": "workspace:*"
   }
 }

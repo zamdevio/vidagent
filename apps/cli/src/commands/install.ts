@@ -1,9 +1,14 @@
 // apps/cli/src/commands/install.ts - plan always prints, then TTY confirm / --yes.
-// Failure policy: each failed step asks continue/stop in a TTY; --yes auto-continues.
+// Optional --lane preset: installs exactly the deps that lane needs.
+// Failure policy: failed steps ask continue/stop (TTY) or auto-continue with --yes.
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildInstallPlan, type Platform } from "../engine/plan";
 import { probeComponent } from "../engine/health";
-import { runAction, handleFailure } from "../engine/runner";
+import { runAction, handleFailure, lastMeaningful } from "../engine/runner";
+import { detectPM, isLockError, lockHint } from "../engine/pm";
+import { diagnose } from "../engine/docker";
+import { pickLane, presetComponents } from "./lane";
+import { laneById } from "@vidagent/core";
 import { section, row, footer, msg, askConfirm, isTTY, fmt } from "../ui";
 import { VERSION } from "../version";
 
@@ -11,6 +16,7 @@ export interface InstallFlags {
   yes?: boolean;
   dryRun?: boolean;
   force?: boolean;
+  lane?: string;
   selected?: string[];
 }
 
@@ -18,11 +24,32 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   const t0 = performance.now();
   const platform: Platform =
     process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "win32" : "linux";
+  const distro = detectDistro();
   const manifest = loadManifest();
-  const plan = buildInstallPlan(manifest, { platform, selected: flags.selected, force: flags.force });
 
-  // ── plan (always printed, health-annotated) ──
-  section(`plan — ${platform}`);
+  // lane preset narrows the selection (unless explicit ids given)
+  let selected = flags.selected;
+  if (!selected?.length && flags.lane) {
+    const preset = laneById(flags.lane);
+    if (!preset) {
+      msg.fail(`unknown lane '${flags.lane}' - use a|b-claude|b-codex|b-both`);
+      return;
+    }
+    selected = presetComponents(preset);
+  }
+  if (!selected?.length && isTTY()) {
+    const preset = await pickLane();
+    if (preset) selected = presetComponents(preset);
+  }
+
+  const plan = buildInstallPlan(manifest, { platform, selected, force: flags.force });
+
+  // pm chain (npm -> pnpm -> yarn) resolved once; runner uses it
+  const pm = detectPM();
+  if (pm?.name !== "npm") row("warn", "package manager", pm ? `${pm.name} (npm unavailable)` : "none found");
+
+  // ── plan (always printed) ──
+  section(`plan — ${platformLabel(platform, distro)}`);
   const byId = new Map([...manifest.core, ...manifest.optional].map((c) => [c.id, c]));
   for (const step of plan.steps) {
     if (step.actions.length === 0) {
@@ -48,9 +75,8 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     `${counts.recover} recover`,
     counts.skip ? `${counts.skip} skip` : "",
     counts.none ? `${counts.none} n/a` : "",
-  ].filter(Boolean));
+  ]);
 
-  // ── apply gate ──
   let apply = Boolean(flags.yes) && !flags.dryRun;
   if (!apply && !flags.dryRun && isTTY()) {
     apply = await askConfirm(`Apply the plan (${counts.install + counts.recover} steps)?`);
@@ -61,10 +87,9 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     return;
   }
 
-  // ── apply with survive-and-ask failure policy ──
+  // ── apply: survive failures, ask to continue (TTY) / auto (--yes) ──
   section("applying");
-  const failed: string[] = [];
-  const autoYes = Boolean(flags.yes);
+  const failed: Array<{ id: string; output: string }> = [];
   for (const step of plan.steps) {
     if (step.status === "skip") {
       row("skip", step.id, step.healthDetail);
@@ -78,36 +103,61 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     let stepOk = true;
     let lastOut = "";
     for (const action of step.actions) {
-      const r = await runAction(action, { autoYes });
+      const r = await runAction(action, { pm });
       lastOut = r.output;
-      if (!r.ok) stepOk = false;
+      if (!r.ok) {
+        stepOk = false;
+        // docker gets a dedicated diagnosis
+        if (step.kind === "docker") diagnose(r.output);
+        else if (isLockError(r.output)) msg.warn(lockHint());
+      }
     }
     if (stepOk) {
-      row("ok", step.id);
+      row("ok", step.id, lastMeaningful(lastOut) || undefined);
     } else {
-      failed.push(step.id);
+      failed.push({ id: step.id, output: lastOut });
       row("fail", step.id);
-      const verdict = await handleFailure(step.id, lastOut, { autoYes });
-      if (verdict === "stop") {
-        console.log(`\n  ${fmt.red("stopped")} at ${step.id} — ${failed.length} failed so far`);
-        console.log(`  ${fmt.dim("fix the issue, then re-run 'vidagent install' — healthy steps are skipped automatically")}`);
-        process.exit(1);
-      }
-      msg.warn(`${step.id} skipped — continuing`);
+      if (flags.yes) msg.warn(`${step.id} failed — auto-continuing (--yes)`);
     }
   }
 
-  // ── summary + MCP wiring note ──
-  const okCount = plan.steps.length - failed.length;
+  // after-loop: ask once about failed steps when not --yes
+  if (failed.length && !flags.yes) {
+    const go = await askConfirm(
+      `${failed.map((f) => f.id).join(", ")} failed — continue to post-install steps?`
+    );
+    if (!go) {
+      section("summary");
+      msg.fail(`failed: ${failed.map((f) => f.id).join(", ")}`);
+      msg.info("fix and re-run 'vidagent install' — healthy steps skip automatically");
+      process.exit(1);
+    }
+  }
+
   section("summary");
-  if (failed.length) {
-    msg.warn(`failed: ${failed.join(", ")} — re-run 'vidagent install' to retry (healthy steps skip)`);
-  } else {
-    msg.ok(`all ${okCount} steps completed`);
-  }
-  const selected = new Set(flags.selected?.length ? flags.selected : plan.steps.map((s) => s.id));
-  if (selected.has("cuthol") || selected.size === 0) {
-    msg.info("next: MCP servers are wired into OpenCode automatically by the lane setup (stage 2 slice 2)");
-  }
+  if (failed.length) msg.warn(`failed: ${failed.map((f) => f.id).join(", ")} — re-run to retry (healthy steps skip)`);
+  else msg.ok(`all ${plan.steps.length} steps completed`);
   footer([failed.length ? fmt.yellow("partial") : fmt.green("complete")], performance.now() - t0);
+}
+
+function detectDistro(): string | null {
+  try {
+    const r = Bun.spawnSync(["sh", "-c", "grep PRETTY_NAME /etc/os-release 2>/dev/null | cut -d'=' -f2 | tr -d '\"'"], { stdout: "pipe" });
+    const pretty = String(r.stdout).trim();
+    if (pretty) return pretty;
+  } catch {}
+  return null;
+}
+
+function platformLabel(platform: Platform, distro: string | null): string {
+  const isWSL = (() => {
+    try {
+      const r = Bun.spawnSync(["sh", "-c", "grep -qi microsoft /proc/version 2>/dev/null && echo wsl"], { stdout: "pipe" });
+      return String(r.stdout).trim() === "wsl";
+    } catch {
+      return false;
+    }
+  })();
+  if (platform === "linux") return isWSL ? `WSL (${distro ?? "linux"})` : distro ?? "linux";
+  return platform;
 }
