@@ -141,5 +141,17 @@ export function buildUninstallPlan(m: Manifest, selected: string[]): UninstallIt
       });
     }
   }
+  // honesty: requested ids that matched nothing get an explicit skip row
+  if (selected.length) {
+    const known = new Set(items.map((i) => i.id));
+    for (const id of selected) {
+      if (!known.has(id)) {
+        items.push({
+          id, label: id, kind: "unknown", present: false, confirm: false,
+          app: { actions: [], paths: [] }, data: { actions: [], paths: [] },
+        });
+      }
+    }
+  }
   return items;
 }

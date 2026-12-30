@@ -47,11 +47,15 @@ export async function uninstallCommand(args: string[]): Promise<void> {
   // ── plan preview (app / data separated) ──
   section(`uninstall plan — ${deleteAll ? "apps + data" : "apps only (data kept)"}`);
   for (const item of plan) {
+    if (item.kind === "unknown") {
+      row("skip", item.id, "not found on this machine");
+      continue;
+    }
     const hasApp = !item.app.actions[0]?.startsWith("(nothing");
     row(hasApp ? "warn" : "skip", item.id, hasApp ? "app" : "nothing");
     for (const a of item.app.actions) console.log(`       ${fmt.dim(a.slice(0, 72))}`);
     if (item.data.paths.length) {
-      row("skip", "", `data kept: ${item.data.paths.join(" · ")}`);
+      console.log(`       ${fmt.dim(sym.skip)} ${fmt.dim(`data kept: ${item.data.paths.join(" · ")}`)}`);
     }
   }
   if (extraData.length) {

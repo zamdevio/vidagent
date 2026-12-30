@@ -24,8 +24,8 @@ export async function pickLane(): Promise<LanePreset | null> {
     })),
   });
   if (clack.isCancel(r)) {
-    clack.cancel("cancelled");
-    return null;
+    clack.cancel("cancelled — nothing installed");
+    process.exit(0);  // ctrl+C / esc on the lane picker = stop, never continue
   }
   return LANES.find((l) => l.id === r) ?? null;
 }

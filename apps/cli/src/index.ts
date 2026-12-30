@@ -54,6 +54,7 @@ function parseFlags(argv: string[]) {
   return flags as Record<string, string | boolean | undefined> & { _pos?: string };
 }
 
+const ALIAS: Record<string, string> = { i: "install", uni: "uninstall", up: "upgrade", ver: "version" };
 const wantsHelp = args.includes("-h") || args.includes("--help");
 
 // bare invocation: the help index (about lives only in `vidagent about`)
@@ -77,16 +78,16 @@ try {
     process.exit(0);
   }
 
-  // per-command -h/--help
+  // per-command -h/--help (alias-aware: i -h == install -h)
   if (wantsHelp) {
-    const text = helpFor(cmd);
+    const resolved = ALIAS[cmd] ?? cmd;
+    const text = helpFor(resolved);
     if (text) {
       console.log(text);
       process.exit(0);
     }
   }
 
-  const ALIAS: Record<string, string> = { i: "install", uni: "uninstall", up: "upgrade", ver: "version", wire: "wire" };
   const command = ALIAS[cmd] ?? cmd;
 
   switch (command) {

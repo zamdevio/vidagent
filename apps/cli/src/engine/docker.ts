@@ -1,6 +1,9 @@
 // apps/cli/src/engine/docker.ts - dedicated docker handler: daemon/registry/auth
-// diagnosis, pull-then-run flow, in-flow ghcr login (password-stdin), safe cleanup.
-import { row, msg, askConfirm, isTTY, askLine } from "../ui";
+// diagnosis, pull-then-run flow, in-flow ghcr login (clack prompts - proper hidden
+// input, arrow keys), and safe cleanup. Login state is per docker context: WSL has
+// its own ~/.docker/config.json, separate from Windows Docker Desktop logins.
+import { row, msg, askConfirm, isTTY, fmt } from "../ui";
+import * as clack from "@clack/prompts";
 
 export interface DockerDiagnosis {
   daemon: boolean;
@@ -12,12 +15,12 @@ export interface DockerDiagnosis {
 
 export function diagnoseDockerFailure(output: string): DockerDiagnosis {
   const daemonDown = /Cannot connect to the Docker daemon|Is the docker daemon running|permission denied.*docker\.sock/i.test(output);
-  const resolveFail = /failed to resolve reference|no such host|lookup .*: no such host/i.test(output);
+  const resolveFail = /failed to resolve reference|no such host/i.test(output);
   const denied = /denied|unauthorized|authentication required/i.test(output);
   const notFound = /Unable to find image|pull access denied/i.test(output);
 
   const daemon = !daemonDown;
-  // resolve failures on ghcr.io are usually the auth handshake; worth a login try
+  // resolve failures on ghcr.io are usually the auth handshake; a login try fixes them
   const auth = denied || (notFound && (resolveFail || /denied/.test(output)));
   const network = resolveFail && !denied;
 
@@ -47,7 +50,7 @@ export function daemonAlive(): boolean {
 // non-interactive ghcr login: token via --password-stdin (never on argv)
 export function dockerLoginGHCR(username: string, token: string): { ok: boolean; output: string } {
   const p = Bun.spawnSync(["sh", "-c",
-    `docker login ghcr.io -u ${JSON.stringify(username)} --password-stdin <<< ${JSON.stringify(token)}`],
+    `printf %s ${JSON.stringify(token)} | docker login ghcr.io -u ${JSON.stringify(username)} --password-stdin`],
     { stdout: "pipe", stderr: "pipe" });
   const out = `${String(p.stdout)}${String(p.stderr)}`.trim();
   return { ok: p.exitCode === 0, output: out };
@@ -76,7 +79,8 @@ export async function dockerPullAndRun(
   return { ...run, diagnosis: run.ok ? undefined : diagnoseDockerFailure(run.output) };
 }
 
-// diagnosis + optional in-flow ghcr login walkthrough (TTY only, token via stdin)
+// diagnosis + in-flow ghcr login. clack owns raw mode and renders username/PAT
+// properly (fixes the askLine-vs-clack stdin race that ate the username prompt).
 export async function handleDockerFailure(
   output: string,
   opts: { autoYes?: boolean } = {}
@@ -92,43 +96,24 @@ export async function handleDockerFailure(
   }
 
   msg.warn("ghcr.io needs a one-time login (the token is stored by docker itself)");
-  const go = opts.autoYes ? true : await askConfirm("Log in to ghcr.io now and retry?");
-  if (!go) return { retried: false };
-
-  const { askLine } = await import("../ui");
-  const username = await askLine("GitHub username", "");
-  process.stdout.write("  PAT (read:packages, input hidden): ");
-  const token = readHidden();
-  if (!username || !token) {
-    msg.info("login skipped");
-    return { retried: false };
+  if (!opts.autoYes) {
+    const go = await askConfirm("Log in to ghcr.io now and retry?");
+    if (!go) return { retried: false };
   }
+
+  const u = await clack.text({ message: "GitHub username", placeholder: "your-handle" });
+  if (clack.isCancel(u)) { msg.info("login skipped"); return { retried: false }; }
+  const t = await clack.password({ message: "PAT (read:packages)" });
+  if (clack.isCancel(t)) { msg.info("login skipped"); return { retried: false }; }
+
   row("run", "docker login", "ghcr.io");
-  const login = dockerLoginGHCR(username, token);
+  const login = dockerLoginGHCR(String(u), String(t));
   if (!login.ok) {
     msg.fail(`docker login failed: ${login.output.split("\n").at(-1)?.slice(0, 80)}`);
     return { retried: false };
   }
-  row("ok", "docker login", "ghcr.io — token stored by docker");
+  row("ok", "docker login", "ghcr.io — stored by docker");
   return { retried: true };
-}
-
-// hidden input: read one line without echo (stty -echo), robust across shells
-function readHidden(): string {
-  try {
-    Bun.spawnSync(["sh", "-c", "stty -echo < /dev/tty"]);
-    const line = awaitLineSync();
-    Bun.spawnSync(["sh", "-c", "stty echo < /dev/tty"]);
-    console.log("");
-    return line;
-  } catch {
-    console.log("");
-    return "";
-  }
-}
-function awaitLineSync(): string {
-  const p = Bun.spawnSync(["sh", "-c", 'head -1 < /dev/tty']);
-  return String(p.stdout).trim();
 }
 
 export function diagnose(output: string): void {
