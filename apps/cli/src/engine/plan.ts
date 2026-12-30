@@ -94,7 +94,7 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
     const actions: PlanAction[] = [];
 
     if (!isPortableKind(c.kind)) {
-      skipped.push({ id, reason: `${c.kind} is win32-only (platforms/win32 edition)` });
+      skipped.push({ id, reason: `${c.kind} has no portable installer (platform-specific)` });
       continue;
     }
 
@@ -142,7 +142,7 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
           });
           break;
         case "desktop":
-          skipped.push({ id, reason: "desktop installers land in stage 2 slice 2 (.deb/AppImage upstream)" });
+          skipped.push({ id, reason: "desktop installers land in an upcoming slice (.deb/AppImage upstream)" });
           continue;
         default:
           skipped.push({ id, reason: `kind '${c.kind}' has no portable installer yet` });

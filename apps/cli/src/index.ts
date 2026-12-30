@@ -14,6 +14,15 @@ import { banner, fmt, uiError } from "./ui";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const [, , cmd = "help", ...args] = process.argv;
 
+const ABOUT = `vidagent ${VERSION} — free local video editing with AI agents.
+
+Installs and wires a local editing stack (cuthol, agentcut, kinocut MCP servers)
+that an AI agent client drives: OpenCode CLI (built-in free-lane) or an ocproxy
+hub feeding Claude Code / Codex. Everything runs on your machine.
+
+Common start:  vidagent install --yes      then open OpenCode and talk.
+Docs:          docs/brain-lane.md (which brain?), docs/examples.md (prompts).`;
+
 function parseFlags(argv: string[], valueFlags = new Set<string>()) {
   const flags: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
@@ -64,6 +73,9 @@ try {
   switch (cmd) {
     case "version":
       console.log(`vidagent ${VERSION}`);
+      break;
+    case "about":
+      console.log(ABOUT);
       break;
     case "doctor":
       await doctorCommand();

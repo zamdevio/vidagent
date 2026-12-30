@@ -31,7 +31,7 @@ describe("install planner (portable engine)", () => {
   test("win32-only kinds are skipped with a reason", () => {
     const plan = buildInstallPlan(manifest, { platform: "linux", selected: ["desktop"] });
     expect(plan.steps.length).toBe(0);
-    expect(plan.skipped[0].reason).toContain("win32-only");
+    expect(plan.skipped[0].reason).toContain("no portable installer");
   });
 
   test("darwin: ffmpeg and node pick brew", () => {

@@ -1,15 +1,29 @@
-// apps/cli/src/engine/runner.ts - executes plan actions with streamed output.
-import type { PlanAction } from "./plan";
+// apps/cli/src/engine/runner.ts - executes plan actions with live, compact output.
+// Streams output, filters noise (npm warn walls), shows progress for downloads,
+// and escalates failures to an interactive continue/stop prompt (unless --yes).
+import { section, row, cmdLine, outLine, msg, askConfirm, isTTY, fmt } from "../ui";
 
-const RUN_SNIPPETS: Array<{ url: string; bash: string }> = [];
+const NOISE = [
+  /^npm warn install-scripts/i,
+  /^npm warn.*allow-scripts/i,
+  /^WARNING: apt does not have a stable CLI/i,
+  /^\d+ upgraded, \d+ newly installed/,
+  /^Password:$/i,
+];
 
-function sh(cmd: string, args: string[], cwd?: string) {
-  return Bun.spawn([cmd, ...args], {
-    cwd,
-    stdout: "pipe",
-    stderr: "pipe",
-    env: { ...process.env, DEBIAN_FRONTEND: "noninteractive" },
-  });
+export function isNoise(line: string): boolean {
+  return NOISE.some((re) => re.test(line.trim()));
+}
+
+// extract the ONE meaningful line from a command's output (for the last-line slot)
+export function lastMeaningful(text: string): string {
+  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l && !isNoise(l));
+  return lines.at(-1) ?? "";
+}
+
+// condensed issue lines for failure reporting (npm allow-scripts hints survive)
+export function keyIssues(text: string, max = 2): string[] {
+  return text.split("\n").map((l) => l.trim()).filter((l) => l && !isNoise(l)).slice(0, max);
 }
 
 export interface RunResult {
@@ -17,46 +31,98 @@ export interface RunResult {
   output: string;
 }
 
-export async function runAction(a: PlanAction): Promise<RunResult> {
-  let proc: Bun.Subprocess;
-  switch (a.type) {
-    case "npm-install":
-      proc = sh("npm", ["install", "-g", a.pkg!]);
-      break;
-    case "apt":
-      proc = sh("sudo", ["apt", "install", "-y", a.pkg!]);
-      break;
-    case "brew":
-      proc = sh("brew", ["install", a.pkg!]);
-      break;
-    case "script": {
-      // download to temp then run (safer than curl|bash, shows what executed)
-      const url = a.url!;
-      const tmp = `/tmp/vidagent-setup-${Date.now()}.sh`;
-      const dl = await fetch(url);
-      if (!dl.ok) return { ok: false, output: `download failed: HTTP ${dl.status} for ${url}` };
-      await Bun.write(tmp, await dl.text());
-      RUN_SNIPPETS.push({ url, bash: tmp });
-      proc = sh("bash", [tmp]);
-      break;
-    }
-    case "docker-run":
-      proc = sh("docker", ["run", "-d", a.pkg!]);
-      break;
-    case "note":
-      return { ok: true, output: (a.lines ?? []).join("\n") };
-    default:
-      return { ok: false, output: `unknown action type: ${(a as { type: string }).type}` };
-  }
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  const output = [stdout.trim(), stderr.trim()].filter(Boolean).join("\n");
-  return { ok: exitCode === 0, output };
+function streamProcess(proc: Bun.Subprocess<"ignore", "pipe", "pipe">): Promise<{ code: number; text: string }> {
+  return (async () => {
+    const chunks: string[] = [];
+    const dec = new TextDecoder();
+    const pump = async (stream: ReadableStream<Uint8Array> | null) => {
+      if (!stream) return;
+      for await (const chunk of stream) {
+        const t = dec.decode(chunk);
+        chunks.push(t);
+        for (const line of t.split("\n")) {
+          if (!line.trim() || isNoise(line)) continue;
+          outLine(line); // live dim line
+        }
+      }
+    };
+    await Promise.all([pump(proc.stdout as never), pump(proc.stderr as never)]);
+    const code = await proc.exited;
+    return { code, text: chunks.join("") };
+  })();
 }
 
-export function executedSnippets() {
-  return RUN_SNIPPETS;
+export async function runAction(a: {
+  type: string; pkg?: string; url?: string; lines?: string[];
+}, opts: { autoYes?: boolean } = {}): Promise<RunResult> {
+  switch (a.type) {
+    case "note":
+      for (const l of a.lines ?? []) msg.info(l);
+      return { ok: true, output: "" };
+    case "npm-install":
+      cmdLine(`npm install -g ${a.pkg}`);
+      break;
+    case "apt":
+      cmdLine(`sudo apt install -y ${a.pkg}`);
+      break;
+    case "brew":
+      cmdLine(`brew install ${a.pkg}`);
+      break;
+    case "script":
+      cmdLine(`curl -fsSL ${a.url!.split("/").slice(-1)[0]} | bash`);
+      break;
+    case "docker-run":
+      cmdLine(`docker run -d ${a.pkg}`);
+      break;
+    default:
+      return { ok: false, output: `unknown action: ${a.type}` };
+  }
+
+  const [cmd, ...args] =
+    a.type === "npm-install" ? ["npm", "install", "-g", a.pkg!] :
+    a.type === "apt" ? ["sudo", "-n", "apt", "install", "-y", a.pkg!] :
+    a.type === "brew" ? ["brew", "install", a.pkg!] :
+    a.type === "docker-run" ? ["docker", "run", "-d", a.pkg!] :
+    ["bash", "-c", ""]; // script handled below
+
+  if (a.type === "script") {
+    const url = a.url!;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return { ok: false, output: `download failed: HTTP ${res.status}` };
+      const body = await res.text();
+      const tmp = `/tmp/vidagent-setup-${Date.now()}.sh`;
+      await Bun.write(tmp, body);
+      const proc = Bun.spawn(["bash", tmp], { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+      const r = await streamProcess(proc);
+      return { ok: r.code === 0, output: r.text };
+    } catch (e) {
+      return { ok: false, output: (e as Error).message };
+    }
+  }
+
+  const proc = Bun.spawn([cmd, ...args], { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+  const r = await streamProcess(proc);
+  return { ok: r.code === 0, output: r.text };
 }
+
+// after a failed step: TTY asks continue/stop; --yes auto-continues
+export async function handleFailure(
+  stepId: string,
+  output: string,
+  opts: { autoYes?: boolean; quiet?: boolean }
+): Promise<"continue" | "stop"> {
+  const issues = keyIssues(output);
+  for (const i of issues) console.log(`      ${fmt.red("✗")} ${fmt.dim(i.slice(0, 86))}`);
+  if (opts.autoYes) {
+    msg.warn(`${stepId} failed - auto-continuing (--yes)`);
+    return "continue";
+  }
+  if (opts.quiet || !isTTY()) {
+    msg.warn(`${stepId} failed - stopping (re-run to retry)`);
+    return "stop";
+  }
+  const go = await askConfirm(`${stepId} failed - continue with the remaining steps?`);
+  return go ? "continue" : "stop";
+}
+

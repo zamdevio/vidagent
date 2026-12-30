@@ -1,6 +1,6 @@
-// apps/cli/src/ui.ts - compact, clean log system.
-// TTY: unicode symbols + clack prompts. non-TTY: plain text, script-safe.
-// Handlers print via these helpers only - no raw process dumps.
+// apps/cli/src/ui.ts - compact, clean log system with hierarchy.
+// TTY: unicode symbols + clack prompts. non-TTY: plain, script-safe.
+// Hierarchy: cyan component name > dim command lines > gray detail.
 import * as clack from "@clack/prompts";
 
 export const noColor = Boolean(process.env.NO_COLOR) || !process.stdout.isTTY;
@@ -15,19 +15,17 @@ export const fmt = {
   yellow: (s: string) => c("33", s),
   red: (s: string) => c("31", s),
   cyan: (s: string) => c("36", s),
+  // log hierarchy colors
+  head: (s: string) => c("1;36", s),   // bright cyan: component names
+  cmd: (s: string) => c("90", s),      // bright-black: commands being run
+  detail: (s: string) => c("90", s),   // detail/notes
 };
 
 export const sym = {
-  ok: "✓",
-  fail: "✗",
-  warn: "⚠",
-  skip: "○",
-  run: "→",
-  wait: "◌",
-  info: "·",
+  ok: "✓", fail: "✗", warn: "⚠", skip: "○", run: "→", wait: "◌", info: "·",
 };
 
-const NAME_W = 10; // aligned column for component names
+const NAME_W = 14;
 
 // ── sections ────────────────────────────────────────────────────────────────
 export function section(title = ""): void {
@@ -36,24 +34,30 @@ export function section(title = ""): void {
   console.log(fmt.dim(`──${t}${"─".repeat(rest)}`));
 }
 
-// ── rows ────────────────────────────────────────────────────────────────────
 export type RowState = "ok" | "fail" | "warn" | "skip" | "run" | "wait" | "info";
 
-const SYM_COLOR: Record<string, (s: string) => string> = {
+const STATE_COLOR: Record<string, (s: string) => string> = {
   ok: fmt.green, fail: fmt.red, warn: fmt.yellow, skip: fmt.dim, run: fmt.cyan, wait: fmt.dim, info: fmt.dim,
+};
+const STATE_SYM: Record<string, string> = {
+  ok: sym.ok, fail: sym.fail, warn: sym.warn, skip: sym.skip, run: sym.run, wait: sym.wait, info: sym.info,
 };
 
 export function row(state: RowState, name: string, detail = ""): void {
-  const s = SYM_COLOR[state] ? SYM_COLOR[state](sym[state]) : sym[state];
-  const line = `  ${s} ${name.padEnd(NAME_W)}${detail ? "  " + detail : ""}`;
-  console.log(line);
+  const s = (STATE_COLOR[state] ?? fmt.dim)(STATE_SYM[state] ?? "?");
+  console.log(`  ${s} ${fmt.head(name.padEnd(NAME_W))} ${detail ? fmt.dim(detail) : ""}`);
 }
 
-// compact footer with counts
-export function footer(parts: string[], ms?: number): void {
-  const body = parts.join(fmt.dim(" · "));
-  const time = ms !== undefined ? fmt.dim(` ${Math.round(ms)}ms`) : "";
-  console.log(`\n  ${body}${time}`);
+// command line shown while executing (dim, truncated)
+export function cmdLine(cmd: string): void {
+  console.log(`    ${fmt.cmd("$ " + cmd.slice(0, 80))}`);
+}
+
+// output line from a running command (dim, last-meaningful only)
+export function outLine(text: string): void {
+  const t = text.trim();
+  if (!t) return;
+  console.log(`    ${fmt.cmd(t.slice(0, 88))}`);
 }
 
 // ── messages ────────────────────────────────────────────────────────────────
@@ -65,12 +69,21 @@ export const msg = {
   run: (m: string) => console.log(`  ${fmt.cyan(sym.run)} ${m}`),
 };
 
+// compact footer with counts
+export function footer(parts: string[], ms?: number): void {
+  console.log(`\n  ${parts.filter(Boolean).join(fmt.dim(" · "))}${ms !== undefined ? fmt.dim(`  ${Math.round(ms)}ms`) : ""}`);
+}
+
 // ── TTY prompts (clack) with non-TTY fallbacks ──────────────────────────────
 export const isTTY = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
 
 export async function askConfirm(message: string): Promise<boolean> {
   if (!isTTY()) return false;
-  const r = await clack.confirm({ message });
+  const r = await clack.confirm({ message, active: "yes", inactive: "no" });
+  if (clack.isCancel(r)) {
+    clack.cancel("cancelled");
+    process.exit(0);
+  }
   return r === true;
 }
 
@@ -85,11 +98,7 @@ export async function askMulti(message: string, choices: Choice[]): Promise<stri
   if (!isTTY()) return choices.filter((x) => x.selected).map((x) => x.value);
   const r = await clack.multiselect({
     message,
-    options: choices.map((x) => ({
-      value: x.value,
-      label: x.label,
-      hint: x.hint,
-    })),
+    options: choices.map((x) => ({ value: x.value, label: x.label, hint: x.hint })),
     initialValues: choices.filter((x) => x.selected).map((x) => x.value),
     required: false,
   });
@@ -100,7 +109,7 @@ export async function askMulti(message: string, choices: Choice[]): Promise<stri
   return r as string[];
 }
 
-// keep legacy aliases (doctor/upgrade still use fmt.*; msg.* is the new path)
+// legacy aliases (older imports)
 export const error = (m: string) => console.log(`  ${fmt.red(sym.fail)} ${m}`);
 export const uiError = error;
 export const uiOk = (m: string) => msg.ok(m);

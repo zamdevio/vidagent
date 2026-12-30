@@ -1,13 +1,11 @@
-// apps/cli/src/commands/install.ts - portable install command.
-// Always prints the plan (health-annotated). Then: --yes applies; a TTY asks y/N;
-// non-TTY without --yes stops after printing (safe, scriptable).
-// Smart: healthy installs are SKIPPED; present-but-broken builds are RECOVERED;
-// --force reworks everything regardless.
+// apps/cli/src/commands/install.ts - plan always prints, then TTY confirm / --yes.
+// Failure policy: each failed step asks continue/stop in a TTY; --yes auto-continues.
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildInstallPlan, type Platform } from "../engine/plan";
 import { probeComponent } from "../engine/health";
-import { runAction } from "../engine/runner";
-import { section, row, footer, msg, fmt, askConfirm, isTTY } from "../ui";
+import { runAction, handleFailure } from "../engine/runner";
+import { section, row, footer, msg, askConfirm, isTTY, fmt } from "../ui";
+import { VERSION } from "../version";
 
 export interface InstallFlags {
   yes?: boolean;
@@ -16,40 +14,28 @@ export interface InstallFlags {
   selected?: string[];
 }
 
-
-
 export async function installCommand(flags: InstallFlags): Promise<void> {
+  const t0 = performance.now();
   const platform: Platform =
     process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "win32" : "linux";
   const manifest = loadManifest();
-  const plan = buildInstallPlan(manifest, {
-    platform,
-    selected: flags.selected,
-    force: flags.force,
-  });
+  const plan = buildInstallPlan(manifest, { platform, selected: flags.selected, force: flags.force });
 
-  // health-probe annotate: skip healthy, recover broken, install absent
-  const m = manifest;
-  const byId = new Map([...m.core, ...m.optional].map((c) => [c.id, c]));
+  // ── plan (always printed, health-annotated) ──
+  section(`plan — ${platform}`);
+  const byId = new Map([...manifest.core, ...manifest.optional].map((c) => [c.id, c]));
   for (const step of plan.steps) {
     if (step.actions.length === 0) {
       step.status = "none";
       step.healthDetail = "runtime-fetched on use";
-      continue;
+    } else {
+      const comp = byId.get(step.id);
+      const h = probeComponent(step.id, comp?.kind ?? step.kind, (comp as { container?: string })?.container);
+      step.healthDetail = h.detail;
+      step.status = flags.force ? "recover" : !h.present ? "install" : h.healthy ? "skip" : "recover";
     }
-    const comp = byId.get(step.id);
-    const h = probeComponent(step.id, comp?.kind ?? step.kind, (comp as { container?: string })?.container);
-    step.healthDetail = h.detail;
-    if (flags.force) step.status = "recover";
-    else if (!h.present) step.status = "install";
-    else if (h.healthy) step.status = "skip";
-    else step.status = "recover";
-  }
-
-  section("plan");
-  for (const s of plan.steps) {
-    const state = s.status === "skip" ? "skip" : s.status === "recover" ? "warn" : s.status === "none" ? "skip" : "run";
-    row(state, s.id, s.healthDetail || s.status || "");
+    const state = step.status === "skip" ? "skip" : step.status === "recover" ? "warn" : step.status === "none" ? "skip" : "run";
+    row(state, step.id, step.healthDetail);
   }
   for (const s of plan.skipped) row("skip", s.id, s.reason);
 
@@ -57,51 +43,71 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     (acc, s) => ({ install: 0, recover: 0, skip: 0, none: 0, ...acc, [s.status ?? "install"]: acc[s.status ?? "install"] + 1 }),
     { install: 0, recover: 0, skip: 0, none: 0 }
   );
-  console.log(
-    `\n${counts.install} to install, ${counts.recover} to recover, ${counts.skip} healthy (skipped), ${counts.none} nothing-needed`
-  );
+  footer([
+    `${counts.install} install`,
+    `${counts.recover} recover`,
+    counts.skip ? `${counts.skip} skip` : "",
+    counts.none ? `${counts.none} n/a` : "",
+  ].filter(Boolean));
 
+  // ── apply gate ──
   let apply = Boolean(flags.yes) && !flags.dryRun;
-  if (!apply && !flags.dryRun) {
-    if (isTTY()) {
-      apply = await confirm("Apply the plan?");
-      if (!apply) console.log("[vidagent] [info] cancelled (plan printed)");
-    }
-    if (!apply) {
-      console.log("\n(dry-run - re-run with --yes to apply)");
-      return;
-    }
+  if (!apply && !flags.dryRun && isTTY()) {
+    apply = await askConfirm(`Apply the plan (${counts.install + counts.recover} steps)?`);
+    if (!apply) msg.info("cancelled");
   }
   if (!apply) {
-    console.log("\n(dry-run - re-run with --yes to apply)");
+    msg.info("dry-run — re-run with --yes to apply");
     return;
   }
 
-  console.log("\n=== applying ===");
-  let failed = 0;
+  // ── apply with survive-and-ask failure policy ──
+  section("applying");
+  const failed: string[] = [];
+  const autoYes = Boolean(flags.yes);
   for (const step of plan.steps) {
     if (step.status === "skip") {
-      console.log(`  [skip] ${step.id} (${step.healthDetail})`);
+      row("skip", step.id, step.healthDetail);
       continue;
     }
     if (step.actions.length === 0) {
-      console.log(`  [ok] ${step.id} (runtime-fetched on use)`);
+      row("ok", step.id, "runtime-fetched on use");
       continue;
     }
-    console.log(`\n>>> ${step.id} (${step.status})`);
+    row("run", step.id, step.status ?? "install");
+    let stepOk = true;
+    let lastOut = "";
     for (const action of step.actions) {
-      const r = await runAction(action);
-      if (r.output) console.log(`      ${r.output.split("\n").slice(-4).join("\n      ")}`);
-      if (!r.ok) {
-        failed++;
-        console.error(`  [FAIL] ${step.id} - continuing with remaining steps`);
-      }
+      const r = await runAction(action, { autoYes });
+      lastOut = r.output;
+      if (!r.ok) stepOk = false;
     }
-    console.log(`  [ok] ${step.id}`);
+    if (stepOk) {
+      row("ok", step.id);
+    } else {
+      failed.push(step.id);
+      row("fail", step.id);
+      const verdict = await handleFailure(step.id, lastOut, { autoYes });
+      if (verdict === "stop") {
+        console.log(`\n  ${fmt.red("stopped")} at ${step.id} — ${failed.length} failed so far`);
+        console.log(`  ${fmt.dim("fix the issue, then re-run 'vidagent install' — healthy steps are skipped automatically")}`);
+        process.exit(1);
+      }
+      msg.warn(`${step.id} skipped — continuing`);
+    }
   }
-  if (failed) {
-    console.error(`\n${failed} step(s) failed. Re-run 'vidagent install --yes' to retry.`);
-    process.exit(1);
+
+  // ── summary + MCP wiring note ──
+  const okCount = plan.steps.length - failed.length;
+  section("summary");
+  if (failed.length) {
+    msg.warn(`failed: ${failed.join(", ")} — re-run 'vidagent install' to retry (healthy steps skip)`);
+  } else {
+    msg.ok(`all ${okCount} steps completed`);
   }
-  console.log("\nALL GOOD. Run 'vidagent doctor' to verify.");
+  const selected = new Set(flags.selected?.length ? flags.selected : plan.steps.map((s) => s.id));
+  if (selected.has("cuthol") || selected.size === 0) {
+    msg.info("next: MCP servers are wired into OpenCode automatically by the lane setup (stage 2 slice 2)");
+  }
+  footer([failed.length ? fmt.yellow("partial") : fmt.green("complete")], performance.now() - t0);
 }

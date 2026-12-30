@@ -93,6 +93,12 @@ export const COMMANDS: Record<string, CmdHelp> = {
     usage: "vidagent version",
     options: [],
   },
+  about: {
+    name: "about",
+    summary: "What vidagent is (description)",
+    usage: "vidagent about",
+    options: [],
+  },
   help: {
     name: "help",
     summary: "Show help for all commands, or one command",

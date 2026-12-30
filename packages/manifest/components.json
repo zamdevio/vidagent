@@ -149,9 +149,9 @@
     },
     {
       "label": "OpenCode Desktop app (GUI)",
-      "url": "https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-win-x64.exe",
       "id": "desktop",
-      "kind": "desktop"
+      "kind": "desktop",
+      "note": "linux .deb/AppImage and mac dmg exist upstream; wired in a stage-2 slice"
     },
     {
       "label": "Claude Code CLI driver - agentcut Studio chat via anthropic-format lanes",
