@@ -1,5 +1,5 @@
 // apps/cli/src/engine/drivers.ts - lane-B driver wiring: claude code + codex CLIs.
-// Parity target: platforms/win32 setup.ps1 'claudedriver'/'codexdriver' branches.
+// Cross-platform: works on linux, macOS, win32 (env vars and config.toml).
 // Both drivers point at ocproxy (lane B); ocproxy's translation routes them to any lane.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";

@@ -1,5 +1,5 @@
 // apps/cli/src/engine/config.ts - OpenCode config read/write + MCP wiring (V2 shape).
-// Parity target: platforms/win32/core/lib/config.ps1. Global config only for now
+// Cross-platform: managed config at the platform-aware dir.
 // (project-local configs are OpenCode's own discovery, not ours to manage).
 // Path per platform:
 //   linux/mac: ~/.config/opencode/opencode.json
