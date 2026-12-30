@@ -58,6 +58,10 @@ export function enabledUpstreams(): string[] {
     .filter((n) => n && !/^[─│|+-]/.test(n) && !/name|upstream/i.test(n));
 }
 
+export function tokenRemove(name: string): boolean {
+  return oc(["token", "remove", name]).ok;
+}
+
 export function tokenExists(name: string): boolean {
   const r = oc(["token", "list", "--json"]);
   const data = r.envelope?.data as Array<{ name?: string }> | { tokens?: Array<{ name?: string }> } | null;
@@ -70,12 +74,13 @@ export interface MintResult {
   ok: boolean;
   secret?: string;
   error?: string;
+  exists?: boolean; // token name already on the hub - removable
 }
 
 // mint a client token; let ocproxy generate the secret (shown once) and capture it
 export function mintToken(name: string, upstream: string): MintResult {
   if (tokenExists(name)) {
-    return { ok: false, error: `token '${name}' already exists — remove it first: ocproxy token remove ${name}` };
+    return { ok: false, exists: true, error: `token '${name}' already exists` };
   }
   const r = oc(["token", "add", name, "--providers", upstream, "--json"]);
   const data = r.envelope?.data as { token?: string } | null;

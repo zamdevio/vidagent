@@ -62,11 +62,13 @@ export async function doctorCommand(): Promise<void> {
   else
     rows.push({ state: "ok", name: "brain lane", detail: laneA && laneB ? "both" : laneA ? "A active" : "B active" });
 
+  const BIN: Record<string, string> = { claudedriver: "claude", codexdriver: "codex" };
   for (const c of m.optional) {
     if (["opencode", "ocproxy"].includes(c.id)) continue;
-    const path = which(c.id);
+    const bin = BIN[c.id] ?? c.id;
+    const path = which(bin);
     rows.push(path
-      ? { state: "ok", name: c.id, detail: version(c.id) }
+      ? { state: "ok", name: c.id, detail: version(bin) }
       : { state: "skip", name: c.id, detail: "not installed" });
   }
 
