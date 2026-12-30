@@ -64,6 +64,8 @@ export async function runAction(
       cmdLine(`npm install -g ${a.pkg}`);
       break;
     case "apt":
+      // linux-only: the planner emits apt only on linux (darwin uses brew)
+      if (process.platform !== "linux") return { ok: false, output: "apt is linux-only" };
       cmdLine(`sudo apt install -y ${a.pkg}`);
       break;
     case "brew":
@@ -118,8 +120,8 @@ export async function runAction(
 
   const proc = Bun.spawn([cmd, ...args], { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
   const r = await streamProcess(proc);
-  if (r.code !== 0 && cmd === "sudo" && isTTY()) {
-    msg.warn("apt needs your password - run 'vidagent install --yes' from an interactive TTY (it will use sudo's own prompt)");
+  if (r.code !== 0 && cmd === "sudo") {
+    msg.warn("apt install failed (sudo) - run 'vidagent install' in a TTY to enter your password");
   }
   return { ok: r.code === 0, output: r.text };
 }

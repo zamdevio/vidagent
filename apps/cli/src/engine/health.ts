@@ -3,6 +3,7 @@
 // absent INSTALL. No duplicate work on stable builds.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { homedir } from "node:os";
 
 export interface Health {
   present: boolean;
@@ -93,5 +94,5 @@ export function probeComponent(id: string, kind: string, container?: string): He
 }
 
 function homedir_safe(): string {
-  return process.env.HOME ?? "/";
+  return require("node:os").homedir();
 }

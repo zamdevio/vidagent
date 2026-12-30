@@ -327,7 +327,10 @@ const RC_MARK_END = "# <<< vidagent driver env <<<";
 
 function ensureRcSource(): string | null {
   const sourceLine = `. "${envShPath()}"`;
-  const candidates = ["~/.bashrc", "~/.zshrc", "~/.profile", "~/.shrc"];
+  // darwin: .zshrc is the default shell since Catalina; linux: .bashrc; win32: setx handles env
+  const candidates = process.platform === "darwin"
+    ? ["~/.zshrc", "~/.profile"]
+    : ["~/.bashrc", "~/.zshrc", "~/.profile", "~/.shrc"];
   for (const rc of candidates) {
     const rcPath = rc.replace("~", homedir());
     if (!existsSync(rcPath)) continue;
