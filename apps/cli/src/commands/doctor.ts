@@ -65,6 +65,15 @@ export async function doctorCommand(): Promise<void> {
   const BIN: Record<string, string> = { claudedriver: "claude", codexdriver: "codex" };
   for (const c of m.optional) {
     if (["opencode", "ocproxy"].includes(c.id)) continue;
+    if (c.id === "speech") {
+      // engine marker: parakeet in the hyperframes cache (whisper: ~/.cuthol/local-speech)
+      const installed = existsSync(join(homedir(), ".cache", "hyperframes", "parakeet")) ||
+                        existsSync(join(homedir(), ".cuthol", "local-speech"));
+      rows.push(installed
+        ? { state: "ok", name: "speech", detail: "engine installed" }
+        : { state: "skip", name: "speech", detail: "engine not downloaded" });
+      continue;
+    }
     const bin = BIN[c.id] ?? c.id;
     const path = which(bin);
     rows.push(path
