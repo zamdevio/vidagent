@@ -5,6 +5,7 @@ import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildInstallPlan, type Platform } from "../engine/plan";
 import { probeComponent } from "../engine/health";
 import { runAction, lastMeaningful } from "../engine/runner";
+import { dockerPullAndRun, handleDockerFailure, daemonAlive } from "../engine/docker";
 import { readConfig, writeUserConfigSafely, wireMcpServers, mcpSpecsFor } from "../engine/config";
 import { backupUserFile } from "../engine/backup";
 import { detectPM, isLockError, lockHint } from "../engine/pm";
@@ -74,9 +75,10 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   }
   for (const s of plan.skipped) row("skip", s.id, s.reason);
 
-  // opt-in extras not in this lane's preset: visible, with the command to add them
+  // opt-in extras not in this lane's preset: visible, with the command to add them.
+  // Suppressed when the user asked for specific ids (they know what they want).
   const presetIds = new Set(plan.steps.map((s) => s.id));
-  const extras = manifest.optional.filter(
+  const extras = flags.selected?.length ? [] : manifest.optional.filter(
     (c) => !presetIds.has(c.id) && c.id !== "desktop" &&
            !["opencode", "ocproxy"].includes(c.id) &&
            !(c.id === "claudedriver" && !chosenLane?.startsWith("b")) &&
@@ -125,14 +127,34 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     let stepOk = true;
     let lastOut = "";
     for (const action of step.actions) {
-      const r = await runAction(action, { pm });
-      lastOut = r.output;
-      if (!r.ok) {
+      let r;
+      if (step.kind === "docker" && action.type === "docker-run" && !daemonAlive()) {
+        row("warn", step.id, "docker daemon not running");
         stepOk = false;
-        // docker gets a dedicated diagnosis
-        if (step.kind === "docker") diagnose(r.output);
-        else if (isLockError(r.output)) msg.warn(lockHint());
+        lastOut = "Cannot connect to the Docker daemon";
+        break;
       }
+      if (step.kind === "docker" && action.type === "docker-run") {
+        // pull first (cleaner errors), run, and on auth failure offer in-flow login + retry
+        const image = action.pkg!;
+        const runArgs: string[] = [];
+        const name = (manifest.optional.find((c) => c.id === step.id) as { port?: string } | undefined)?.port;
+        const dr = await dockerPullAndRun(image, name ? ["-p", name, "-v", "yabbe-data:/data"] : []);
+        r = { ok: dr.ok, output: dr.output };
+        if (!r.ok && dr.diagnosis?.loginable) {
+          const res = await handleDockerFailure(dr.output, { autoYes });
+          if (res.retried) {
+            const retry = await dockerPullAndRun(image, name ? ["-p", name, "-v", "yabbe-data:/data"] : []);
+            r = { ok: retry.ok, output: retry.output };
+          }
+        }
+        if (!r.ok) diagnose(r.output);
+      } else {
+        r = await runAction(action, { pm });
+        if (!r.ok && isLockError(r.output)) msg.warn(lockHint());
+      }
+      lastOut = r.output;
+      if (!r.ok) stepOk = false;
     }
     if (stepOk) {
       row("ok", step.id, lastMeaningful(lastOut) || undefined);
