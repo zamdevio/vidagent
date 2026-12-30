@@ -5,6 +5,13 @@ no behavior changes unless a polish item exposes a bug.
 
 ## Scope
 
+### 0. GitHub repo About/description (manual, pre-release)
+The GH About still reflects the win32-era setup. Update via Settings or:
+```bash
+gh repo edit zamdevio/vidagent --description "Free local video editing with AI agents - one Bun CLI, local MCP editing servers, brain lanes via OpenCode free-lane or ocproxy"
+gh repo edit zamdevio/vidagent --add-topic bun,ffmpeg,mcp,opencode,ocproxy,ai-agents,video-editing
+```
+
 ### 1. Repo README
 - Badges current: license, platform, powershell→**bun**, ocproxy, opencode, npm
   (`vidagent` once published)
