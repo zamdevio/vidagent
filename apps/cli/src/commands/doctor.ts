@@ -2,6 +2,9 @@
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { readConfig } from "../engine/config";
 import { readCodexBaseUrls } from "../engine/drivers";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { section, row, footer, fmt, sym } from "../ui";
 import { VERSION } from "../version";
 
@@ -80,9 +83,12 @@ export async function doctorCommand(): Promise<void> {
   const codexUrls = readCodexBaseUrls();
   if (codexUrls.length) rows.push({ state: "ok", name: "codex driver", detail: codexUrls.join(", ") });
   if (which("claude")) {
-    rows.push(process.env.ANTHROPIC_BASE_URL
-      ? { state: "ok", name: "claude driver", detail: String(process.env.ANTHROPIC_BASE_URL) }
-      : { state: "warn", name: "claude driver", detail: "installed, not wired" });
+    const live = process.env.ANTHROPIC_BASE_URL;
+    const envFile = join(homedir(), ".config", "vidagent", "env.sh");
+    const wired = live ? "active" : existsSync(envFile) && readFileSync(envFile, "utf8").includes("ANTHROPIC_BASE_URL") ? "wired (restart terminal to activate)" : "";
+    rows.push(wired
+      ? { state: "ok", name: "claude driver", detail: live ?? wired }
+      : { state: "warn", name: "claude driver", detail: "installed, not wired - vidagent wire claude" });
   }
 
   section("health");
