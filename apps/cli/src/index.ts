@@ -6,7 +6,9 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadManifest, manifestSummary } from "../../../packages/manifest/src/index";
 import { installCommand } from "./commands/install";
+import { uninstallCommand } from "./commands/uninstall";
 import { upgradeCommand } from "./commands/upgrade";
+import { doctorCommand } from "./commands/doctor";
 import { helpIndex, helpFor, VERSION } from "./help";
 import { banner, error as uiError, fmt } from "./ui";
 
@@ -43,17 +45,7 @@ try {
       break;
     }
     case "doctor": {
-      console.log(banner("vidagent doctor"));
-      console.log(fmt.dim(`version ${VERSION} · manifest packages/manifest/components.json\n`));
-      try {
-        const m = loadManifest();
-        console.log(fmt.green("manifest contract: OK"));
-        for (const line of manifestSummary(m)) console.log(line);
-      } catch (e) {
-        console.log(uiError(`manifest: ${(e as Error).message}`));
-        process.exitCode = 1;
-      }
-      console.log("\n" + fmt.dim(`vidagent · doctor · ok · ${Math.round(performance.now() - t0)}ms`));
+      await doctorCommand();
       break;
     }
     case "install": {
@@ -64,6 +56,10 @@ try {
         force: Boolean(f.force),
         selected: typeof f.id === "string" ? f.id.split(",") : [],
       });
+      break;
+    }
+    case "uninstall": {
+      await uninstallCommand(args);
       break;
     }
     case "upgrade": {
