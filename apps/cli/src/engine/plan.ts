@@ -141,10 +141,7 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
           });
           break;
         case "speech":
-          actions.push({
-            type: "note",
-            lines: ["applied via cuthol setup --local-speech (after cuthol is present)"],
-          });
+          actions.push({ type: "cuthol-speech" });
           break;
         case "desktop":
           skipped.push({ id, reason: "desktop installers land in an upcoming slice (.deb/AppImage upstream)" });

@@ -85,7 +85,9 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
            !(c.id === "codexdriver" && !chosenLane?.startsWith("b"))
   );
   for (const e of extras) {
-    const how = e.id === "yabbe" ? "docker login ghcr.io, then --id yabbe" : `--id ${e.id}`;
+    const how = e.id === "yabbe"
+        ? "--id yabbe (NOTE: the ghcr image is private/unpublished - login alone won't grant access; see the YABBE repo)"
+        : `--id ${e.id}`;
     row("skip", e.id, `opt-in extra — add with ${how}`);
   }
 
@@ -218,7 +220,7 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     }
   }
   if (plan.steps.some((s) => s.id === "yabbe")) {
-    steps.push("yabbe: docker login ghcr.io (username = your GitHub handle, password = a PAT with read:packages), then re-run 'vidagent install --yes'");
+    steps.push("yabbe: the ghcr image is private/unpublished - ghcr login alone won't grant access. options: ask the YABBE author for package access, or build locally from github.com/natyavidhan/yabbe");
   }
   steps.push("vidagent doctor — verify everything");
   for (const st of steps) msg.info(st);

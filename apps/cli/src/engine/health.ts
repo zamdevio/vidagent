@@ -60,8 +60,12 @@ export function probeComponent(id: string, kind: string, container?: string): He
       const running = r.out.includes(container);
       return { present: true, healthy: running, detail: running ? "container running" : "container not running" };
     }
-    case "speech":
-      return { present: true, healthy: true, detail: "engine applied via cuthol setup" };
+    case "speech": {
+      // parakeet lands in ~/.cache/hyperframes/parakeet (whisper would use ~/.cuthol/local-speech)
+      const installed = existsSync(`${process.env.HOME}/.cache/hyperframes/parakeet`) ||
+                        existsSync(`${process.env.HOME}/.cuthol/local-speech`);
+      return { present: true, healthy: installed, detail: installed ? "engine installed" : "engine not downloaded - vidagent install --id speech" };
+    }
     default: {
       const cmd = probeCmd(id, kind);
       if (!cmd) return { present: true, healthy: false, detail: "no probe defined" };

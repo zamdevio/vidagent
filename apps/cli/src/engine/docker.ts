@@ -31,11 +31,11 @@ export function diagnoseDockerFailure(output: string): DockerDiagnosis {
   } else if (denied) {
     hint = "ghcr.io needs a login: GitHub handle + a PAT with read:packages";
     loginable = true;
-  } else if (resolveFail) {
+  } else if (resolveFail && denied) {
     hint = "registry handshake failed (auth or DNS in WSL) - a ghcr login usually fixes it";
     loginable = true;
   } else if (notFound) {
-    hint = "image not found - check name/tag";
+    hint = "the image is private or not published on ghcr - even logged in, this account can't see it. check the YABBE repo or ask the author for package access";
   } else {
     hint = "docker error - see output above";
   }

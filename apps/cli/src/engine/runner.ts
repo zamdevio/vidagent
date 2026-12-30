@@ -75,6 +75,9 @@ export async function runAction(
     case "docker-run":
       cmdLine(`docker run -d ${a.pkg}`);
       break;
+    case "cuthol-speech":
+      cmdLine("cuthol setup --local-speech --engine parakeet --apply");
+      break;
     default:
       return { ok: false, output: `unknown action: ${a.type}` };
   }
@@ -91,6 +94,12 @@ export async function runAction(
         : a.type === "docker-run" ? ["docker", "run", "-d", a.pkg!]
         : ["bash", "-c", ""]; // script handled below
 
+  if (a.type === "cuthol-speech") {
+    const proc = Bun.spawn(["cuthol", "setup", "--local-speech", "--engine", "parakeet", "--apply"],
+      { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+    const r = await streamProcess(proc);
+    return { ok: r.code === 0, output: r.text };
+  }
   if (a.type === "script") {
     const url = a.url!;
     try {
