@@ -74,6 +74,19 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   }
   for (const s of plan.skipped) row("skip", s.id, s.reason);
 
+  // opt-in extras not in this lane's preset: visible, with the command to add them
+  const presetIds = new Set(plan.steps.map((s) => s.id));
+  const extras = manifest.optional.filter(
+    (c) => !presetIds.has(c.id) && c.id !== "desktop" &&
+           !["opencode", "ocproxy"].includes(c.id) &&
+           !(c.id === "claudedriver" && !chosenLane?.startsWith("b")) &&
+           !(c.id === "codexdriver" && !chosenLane?.startsWith("b"))
+  );
+  for (const e of extras) {
+    const how = e.id === "yabbe" ? "docker login ghcr.io, then --id yabbe" : `--id ${e.id}`;
+    row("skip", e.id, `opt-in extra — add with ${how}`);
+  }
+
   const counts = plan.steps.reduce(
     (acc, s) => ({ install: 0, recover: 0, skip: 0, none: 0, ...acc, [s.status ?? "install"]: acc[s.status ?? "install"] + 1 }),
     { install: 0, recover: 0, skip: 0, none: 0 }
