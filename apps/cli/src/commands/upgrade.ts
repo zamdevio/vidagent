@@ -2,7 +2,8 @@
 // Feed: GitHub tags API (decision 0003). Integrity: SHA256SUMS (phase 008).
 // Modes: check-only (exit 10 when newer) | apply (download, verify, swap binary).
 import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join } from "node:path";
+import { VERSION } from "../version";
 
 const REPO = "zamdevio/vidagent";
 const HDRS = { "User-Agent": "vidagent-upgrade" };
@@ -33,12 +34,8 @@ function assetName(triple: string): string {
   return triple === "windows-x64" ? `${base}.zip` : `${base}.tar.gz`;
 }
 
-export function currentVersion(root: string): string {
-  try {
-    return readFileSync(join(root, "VERSION"), "utf8").trim();
-  } catch {
-    return "0.0.0";
-  }
+export function currentVersion(): string {
+  return VERSION; // single source: apps/cli/package.json (root VERSION retired)
 }
 
 async function latestTag(): Promise<string | null> {
@@ -65,7 +62,7 @@ export async function upgradeCommand(
   root: string
 ): Promise<void> {
   const t0 = performance.now();
-  const local = currentVersion(root);
+  const local = currentVersion();
   console.log(`[vidagent] [info] installed version: ${local}`);
   console.log("[vidagent] [info] checking GitHub for the latest release...");
 
@@ -190,7 +187,11 @@ export async function upgradeCommand(
     writeFileSync(self, readFileSync(newBin));
     unlinkSync(tmpSwap);
   }
-  writeFileSync(join(root, "VERSION"), latest + "\n");
+  // single version source: apps/cli/package.json (tag == package version, ocproxy model)
+  const pkgPath = join(root, "apps", "cli", "package.json");
+  const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+  pkg.version = latest;
+  writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
   await Bun.$`rm -rf ${tmpDir}`.quiet();
 
   console.log(`[vidagent] [ok] upgraded: ${local} -> ${latest}`);

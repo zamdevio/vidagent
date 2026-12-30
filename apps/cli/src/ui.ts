@@ -101,3 +101,9 @@ export function footer(action: string, status: "ok" | "fail", ms: number): strin
 }
 
 export const fmt = { bold, dim, green, yellow, red, cyan };
+
+// aliases (ocproxy naming parity)
+export const uiError = error;
+export const uiOk = ok;
+export const uiWarn = warn;
+export const uiInfo = info;

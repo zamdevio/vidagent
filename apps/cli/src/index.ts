@@ -1,35 +1,33 @@
 // vidagent portable core CLI (stage 2 - phase 007)
-// Parity target: the win32 PowerShell engine (platforms/win32). The manifest at
-// packages/manifest/components.json is the single source of truth for both editions.
-// UI: ocproxy-style (banner, [ok]/[warn]/[error], two-level help) - apps/cli/src/ui.ts
+// Shared behavior lives in packages/core (CLI and apps/web call the same layer).
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadManifest, manifestSummary } from "../../../packages/manifest/src/index";
 import { installCommand } from "./commands/install";
 import { uninstallCommand } from "./commands/uninstall";
 import { upgradeCommand } from "./commands/upgrade";
 import { doctorCommand } from "./commands/doctor";
-import { helpIndex, helpFor, VERSION } from "./help";
-import { banner, error as uiError, fmt } from "./ui";
+import { helpIndex, helpFor } from "./help";
+import { VERSION } from "./version";
+import { banner, fmt, uiError } from "./ui";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-
 const [, , cmd = "help", ...args] = process.argv;
 
-function parseFlags(argv: string[], valueFlags: Set<string> = new Set()) {
+function parseFlags(argv: string[], valueFlags = new Set<string>()) {
   const flags: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === "--") continue;
     if (a.startsWith("--")) {
       const key = a.slice(2);
       if (valueFlags.has(key)) {
         const v = argv[++i];
         if (v === undefined) throw new Error(`--${key} needs a value`);
-        const existing = flags[key];
-        flags[key] = existing ? `${existing},${v}` : v;
+        flags[key] = flags[key] ? `${flags[key]},${v}` : v;
       } else flags[key] = true;
-    } else if (a.startsWith("-") && a.length > 1 && a !== "--") {
-      flags[a.slice(1)] = true;
+    } else if (a.startsWith("-") && a.length > 1) {
+      if (a === "-h") flags.help = true;
+      else flags[a.slice(1)] = true;
     } else {
       flags._pos = `${flags._pos ? `${flags._pos},` : ""}${a}`;
     }
@@ -37,19 +35,41 @@ function parseFlags(argv: string[], valueFlags: Set<string> = new Set()) {
   return flags as Record<string, string | boolean | undefined> & { _pos?: string };
 }
 
-const t0 = performance.now();
+const wantsHelp = args.includes("-h") || args.includes("--help");
+
 try {
+  // global help routing: help|-h|--help anywhere before a known command
+  if (cmd === "help" || cmd === "--help" || cmd === "-h") {
+    const topic = args[0] && !args[0].startsWith("-") ? args[0] : null;
+    const text = topic ? helpFor(topic) : helpIndex();
+    if (!text) {
+      console.log(uiError(`unknown help target '${topic}'`));
+      console.log(helpIndex());
+      process.exit(2);
+    }
+    console.log(text);
+    process.exit(0);
+  }
+
+  // per-command -h/--help
+  if (wantsHelp) {
+    const text = helpFor(cmd);
+    if (text) {
+      console.log(text);
+      process.exit(0);
+    }
+  }
+
   switch (cmd) {
-    case "version": {
+    case "version":
       console.log(`vidagent ${VERSION}`);
       break;
-    }
-    case "doctor": {
+    case "doctor":
       await doctorCommand();
       break;
-    }
     case "install": {
       const f = parseFlags(args, new Set(["id"]));
+      if (f._pos) f.id = f.id ? `${f.id},${f._pos}` : f._pos;
       await installCommand({
         yes: Boolean(f.yes),
         dryRun: Boolean(f["dry-run"]),
@@ -58,37 +78,29 @@ try {
       });
       break;
     }
-    case "uninstall": {
-      await uninstallCommand(args);
+    case "uninstall":
+      await uninstallCommand(args.filter((a) => a !== "--yes"));
       break;
-    }
     case "upgrade": {
       const f = parseFlags(args);
       await upgradeCommand(
-        { apply: Boolean(f.apply), checkOnly: Boolean(f["check-only"]), yes: Boolean(f.yes), force: Boolean(f.force) },
+        {
+          apply: Boolean(f.apply),
+          checkOnly: Boolean(f["check-only"]),
+          yes: Boolean(f.yes),
+          force: Boolean(f.force),
+        },
         ROOT
       );
-      break;
-    }
-    case "help": {
-      const topic = args[0];
-      const text = topic ? helpFor(topic) : helpIndex();
-      if (!text) {
-        console.log(uiError(`unknown help target '${topic}'`));
-        console.log(helpIndex());
-        process.exitCode = 2;
-      } else {
-        console.log(text);
-      }
       break;
     }
     default: {
       console.log(uiError(`unknown command '${cmd}'`));
       console.log(helpIndex());
-      process.exitCode = 2;
+      process.exit(2);
     }
   }
 } catch (e) {
   console.log(uiError((e as Error).message));
-  process.exitCode = 1;
+  process.exit(1);
 }

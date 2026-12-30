@@ -1,64 +1,147 @@
-// apps/cli/src/help.ts - the help subsystem data + renderers.
-// `vidagent help` -> index; `vidagent help <command>` -> one command's detail.
-import { renderHelpIndex, renderCommandHelp, type CommandDoc } from "./ui";
+// apps/cli/src/help.ts - ocproxy-style help: index + per-command detail with
+// Related sections, long options table, examples. help|-h|--help all route here.
+import { VERSION } from "./version";
+import { fmt, banner } from "./ui";
 
-export const VERSION = "1.0.3";
+export interface CmdHelp {
+  name: string;
+  summary: string;
+  usage: string;
+  options: Array<[string, string]>;
+  detail?: string[];
+  related?: string[];
+  examples?: string[];
+}
 
-export const COMMANDS: Array<CommandDoc & { usage: string; detail?: string[] }> = [
-  {
+const C = (s: string) => fmt.cyan(s);
+
+export const COMMANDS: Record<string, CmdHelp> = {
+  install: {
     name: "install",
-    summary: "Plan + install components (dry-run by default; --yes applies)",
-    usage: "vidagent install [--id a,b] [--yes] [--dry-run] [--force]",
+    summary: "Plan and install components from the manifest (dry-run by default)",
+    usage: "vidagent install [options]",
     options: [
-      "--id <a,b,c>   Select components (default: all portable components)",
-      "--yes          Apply the plan (omit = dry-run)",
-      "--dry-run      Force dry-run even with --yes",
-      "--force        Reinstall even when healthy",
+      ["--id <list>", "Comma-separated component ids (default: all portable)"],
+      ["--yes", "Apply the plan instead of printing it"],
+      ["--force", "Reinstall even when already healthy"],
+      ["--dry-run", "Print the plan even with --yes"],
+      ["-h, --help", "Show this help"],
     ],
     detail: [
-      "Reads packages/manifest/components.json (the cross-platform contract).",
-      "win32-only kinds (winget, nsis, registry) are skipped with a reason.",
-      "Order: node -> uv -> ffmpeg -> npm tools -> drivers -> uvx/docker.",
+      "Components come from packages/manifest/components.json (cross-platform contract).",
+      "win32-only kinds (winget, nsis, registry) are skipped on this platform with a reason.",
+      "Install order respects dependencies: node -> uv -> ffmpeg -> npm tools -> drivers.",
     ],
+    related: ["uninstall", "doctor"],
+    examples: ["vidagent install --id kinocut,yabbe --yes", "vidagent install --dry-run"],
   },
-  {
+  uninstall: {
+    name: "uninstall",
+    summary: "Plan and remove installed components (dry-run by default)",
+    usage: "vidagent uninstall [options] [ids]",
+    options: [
+      ["ids", "Optional comma-separated ids; omit for detected plan"],
+      ["--yes", "Apply the plan instead of printing it"],
+      ["-h, --help", "Show this help"],
+    ],
+    detail: [
+      "Presence-detected: only components found on this machine are planned.",
+      "Items marked [asks] need explicit --yes (they affect other apps).",
+    ],
+    related: ["install", "doctor"],
+  },
+  doctor: {
     name: "doctor",
-    summary: "Health check: manifest contract, versions, MCP wiring (grows in stage 2)",
-    usage: "vidagent doctor",
-    options: ["--json   Machine-readable envelope"],
-  },
-  {
-    name: "upgrade",
-    summary: "Check for a newer release; --apply installs it (pipeline v2)",
-    usage: "vidagent upgrade [--apply] [--check-only] [--yes]",
+    summary: "Health check: manifest, tools, brain lane, MCP wiring, drivers",
+    usage: "vidagent doctor [options]",
     options: [
-      "--apply        Download + swap the binary after verification",
-      "--check-only   Exit 10 when an update is available, 0 otherwise",
-      "--yes          Skip confirmations",
+      ["--json", "Machine-readable envelope (dashboard consumes this)"],
+      ["-h, --help", "Show this help"],
     ],
     detail: [
-      "Feed: GitHub tags API (decision 0003). Integrity: SHA256SUMS (phase 008).",
-      "The win32 PowerShell edition keeps its own upgrade until stage-4 parity.",
+      "Brain-lane rule (decision 0006): at least one lane (opencode OR ocproxy) is required.",
+      "Lane A = opencode cli, lane B = ocproxy hub; both may be present.",
     ],
+    related: ["install"],
   },
-  {
+  upgrade: {
+    name: "upgrade",
+    summary: "Check for a newer release; --apply installs it",
+    usage: "vidagent upgrade [options]",
+    options: [
+      ["--apply", "Download, verify and swap the binary"],
+      ["--check-only", "Exit 10 when an update exists, 0 otherwise"],
+      ["--force", "Reinstall the same version"],
+      ["--yes", "Skip the confirmation prompt"],
+      ["-h, --help", "Show this help"],
+    ],
+    detail: [
+      "Feed: GitHub tags API. Integrity: SHA256SUMS when the release provides them.",
+      "Binary swap is atomic (write temp -> rename), VERSION follows the new tag.",
+    ],
+    related: ["doctor"],
+  },
+  version: {
     name: "version",
     summary: "Print the version",
     usage: "vidagent version",
+    options: [],
   },
-  {
+  help: {
     name: "help",
     summary: "Show help for all commands, or one command",
     usage: "vidagent help [command]",
+    options: [],
+    related: ["install", "uninstall", "doctor", "upgrade"],
   },
-];
+};
 
 export function helpIndex(): string {
-  return renderHelpIndex(COMMANDS, VERSION);
+  const lines = [
+    banner(`vidagent — ${VERSION}`),
+    "",
+    fmt.bold("Usage:"),
+    `  ${C("vidagent")} <command> [options]`,
+    "",
+    fmt.bold("Commands:"),
+    ...Object.values(COMMANDS).map(
+      (c) => `  ${C(c.name.padEnd(10))} ${c.summary}`
+    ),
+    "",
+    fmt.dim("Brain lanes (docs/brain-lane.md):"),
+    `  ${C("lane A")}  opencode cli - free-lane built in (recommended first)`,
+    `  ${C("lane B")}  ocproxy hub  - free-lane opt-in, feeds claude code / codex too`,
+    "",
+    fmt.dim(`Run 'vidagent help <command>' for one command. 'vidagent help' lists all.`),
+  ];
+  return lines.join("\n");
 }
 
 export function helpFor(name: string): string | null {
-  const doc = COMMANDS.find((c) => c.name === name);
-  if (!doc) return null;
-  return renderCommandHelp(doc, doc.usage, doc.detail);
+  const c = COMMANDS[name];
+  if (!c) return null;
+  const lines: string[] = [
+    fmt.bold(c.name),
+    `  ${c.summary}`,
+    "",
+    fmt.bold("Usage:"),
+    `  ${c.usage}`,
+  ];
+  if (c.options.length) {
+    lines.push("", fmt.bold("Options:"));
+    for (const [flag, desc] of c.options) lines.push(`  ${C(flag.padEnd(14))} ${desc}`);
+  }
+  if (c.detail?.length) {
+    lines.push("", fmt.bold("Notes:"));
+    for (const d of c.detail) lines.push(`  ${fmt.dim(d)}`);
+  }
+  if (c.examples?.length) {
+    lines.push("", fmt.bold("Examples:"));
+    for (const e of c.examples) lines.push(`  ${fmt.dim("$")} ${e}`);
+  }
+  if (c.related?.length) {
+    lines.push("", `${fmt.dim("Related:")}`);
+    lines.push(`  ${C(c.related.join("  ·  "))}`);
+  }
+  return lines.join("\n");
 }
