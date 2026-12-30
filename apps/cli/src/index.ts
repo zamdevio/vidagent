@@ -56,11 +56,9 @@ function parseFlags(argv: string[]) {
 
 const wantsHelp = args.includes("-h") || args.includes("--help");
 
-// bare invocation: description + commands (not just a version line)
+// bare invocation: the about (description, lanes, servers, rule of thumb) - nothing else
 if (!cmd) {
   await aboutCommand();
-  console.log("");
-  console.log(helpIndex());
   process.exit(0);
 }
 
