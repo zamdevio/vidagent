@@ -12,11 +12,15 @@ export interface PlanAction {
   lines?: string[];
 }
 
+export type StepStatus = "install" | "recover" | "skip" | "none";
+
 export interface PlanStep {
   id: string;
   kind: string;
   title: string;
   actions: PlanAction[];
+  status?: StepStatus;   // set by the installer after health probing
+  healthDetail?: string; // probe result line
 }
 
 export interface SkippedEntry {
@@ -152,10 +156,18 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
   return { steps, skipped };
 }
 
+const STATUS_TAG: Record<string, string> = {
+  install: "[install]",
+  recover: "[recover]",
+  skip: "[skip healthy]",
+  none: "[none needed]",
+};
+
 export function planToText(plan: InstallPlan): string {
   const lines: string[] = [];
   for (const s of plan.steps) {
-    lines.push(`  + ${s.id} (${s.kind})`);
+    const tag = s.status ? `  ${STATUS_TAG[s.status] ?? ""}${s.healthDetail ? ` ${s.healthDetail}` : ""}` : "";
+    lines.push(`  + ${s.id} (${s.kind})${tag}`);
     for (const a of s.actions) {
       if (a.type === "npm-install") lines.push(`      npm i -g ${a.pkg}`);
       else if (a.type === "script") lines.push(`      curl -fsSL ${a.url} | bash`);

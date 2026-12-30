@@ -1,19 +1,21 @@
 // apps/cli/src/commands/install.ts - portable install command.
-// Behavior: non-TTY or default -> print plan (safe). --yes applies. --json -> envelope.
-// In TTY without --yes: interactive y/N confirm before applying.
+// Always prints the plan (health-annotated). Then: --yes applies; a TTY asks y/N;
+// non-TTY without --yes stops after printing (safe, scriptable).
+// Smart: healthy installs are SKIPPED; present-but-broken builds are RECOVERED;
+// --force reworks everything regardless.
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildInstallPlan, planToText, type Platform } from "../engine/plan";
+import { probeComponent } from "../engine/health";
 import { runAction } from "../engine/runner";
 
 export interface InstallFlags {
   yes?: boolean;
   dryRun?: boolean;
   force?: boolean;
-  json?: boolean;
   selected?: string[];
 }
 
-const isTTY = () => Boolean(process.stdout.isTTY);
+const isTTY = () => Boolean(process.stdin.isTTY);
 
 async function confirm(prompt: string): Promise<boolean> {
   if (!isTTY()) return false;
@@ -34,27 +36,40 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     force: flags.force,
   });
 
-  // --json: machine envelope (dashboard/scripts consume this; no prose)
-  if (flags.json) {
-    console.log(JSON.stringify({
-      ok: true,
-      kind: "install.plan",
-      data: plan,
-      meta: { platform, version: (await import("../version")).VERSION },
-    }, null, 2));
-    return;
+  // health-probe annotate: skip healthy, recover broken, install absent
+  const m = manifest;
+  const byId = new Map([...m.core, ...m.optional].map((c) => [c.id, c]));
+  for (const step of plan.steps) {
+    if (step.actions.length === 0) {
+      step.status = "none";
+      step.healthDetail = "runtime-fetched on use";
+      continue;
+    }
+    const comp = byId.get(step.id);
+    const h = probeComponent(step.id, comp?.kind ?? step.kind, (comp as { container?: string })?.container);
+    step.healthDetail = h.detail;
+    if (flags.force) step.status = "recover";
+    else if (!h.present) step.status = "install";
+    else if (h.healthy) step.status = "skip";
+    else step.status = "recover";
   }
 
   console.log("=== vidagent install plan ===");
   console.log(planToText(plan));
-  if (plan.skipped.length) {
-    console.log(`\n${plan.skipped.length} component(s) skipped (see above).`);
-  }
+  for (const s of plan.skipped) console.log(`  - ${s.id}: ${s.reason}`);
+
+  const counts = plan.steps.reduce(
+    (acc, s) => ({ install: 0, recover: 0, skip: 0, none: 0, ...acc, [s.status ?? "install"]: acc[s.status ?? "install"] + 1 }),
+    { install: 0, recover: 0, skip: 0, none: 0 }
+  );
+  console.log(
+    `\n${counts.install} to install, ${counts.recover} to recover, ${counts.skip} healthy (skipped), ${counts.none} nothing-needed`
+  );
 
   let apply = Boolean(flags.yes) && !flags.dryRun;
   if (!apply && !flags.dryRun) {
     if (isTTY()) {
-      apply = await confirm("\nApply this plan?");
+      apply = await confirm("Apply the plan?");
       if (!apply) console.log("[vidagent] [info] cancelled (plan printed)");
     }
     if (!apply) {
@@ -70,11 +85,15 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   console.log("\n=== applying ===");
   let failed = 0;
   for (const step of plan.steps) {
-    if (step.actions.length === 0) {
-      console.log(`  [ok] ${step.id} (nothing to install - runtime-fetched on use)`);
+    if (step.status === "skip") {
+      console.log(`  [skip] ${step.id} (${step.healthDetail})`);
       continue;
     }
-    console.log(`\n>>> ${step.id}`);
+    if (step.actions.length === 0) {
+      console.log(`  [ok] ${step.id} (runtime-fetched on use)`);
+      continue;
+    }
+    console.log(`\n>>> ${step.id} (${step.status})`);
     for (const action of step.actions) {
       const r = await runAction(action);
       if (r.output) console.log(`      ${r.output.split("\n").slice(-4).join("\n      ")}`);

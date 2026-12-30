@@ -75,7 +75,6 @@ try {
         yes: Boolean(f.yes),
         dryRun: Boolean(f["dry-run"]),
         force: Boolean(f.force),
-        json: Boolean(f.json),
         selected: typeof f.id === "string" ? f.id.split(",") : [],
       });
       break;

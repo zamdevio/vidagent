@@ -1,0 +1,77 @@
+// apps/cli/src/engine/health.ts - component health probing (Ensure-Tool parity).
+// Install flow: probe first -> healthy steps SKIP, present-but-broken RECOVER,
+// absent INSTALL. No duplicate work on stable builds.
+export interface Health {
+  present: boolean;
+  healthy: boolean;
+  detail: string;
+}
+
+function run(cmd: string[]): { code: number; out: string } {
+  try {
+    const p = Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" });
+    return { code: p.exitCode ?? 1, out: `${String(p.stdout)}${String(p.stderr)}`.trim() };
+  } catch {
+    return { code: 1, out: "" };
+  }
+}
+
+function which(cmd: string): string | null {
+  const r = run(["which", cmd]);
+  return r.code === 0 && r.out ? r.out.split("\n")[0] : null;
+}
+
+// health probe per component id/kind; ocproxy uses its `version` subcommand
+function probeCmd(id: string, kind: string): string[] | null {
+  switch (kind) {
+    case "ocproxy":
+      return ["ocproxy", "version"];
+    case "opencode":
+      return ["opencode", "--version"];
+    case "claudedriver":
+      return ["claude", "--version"];
+    case "codexdriver":
+      return ["codex", "--version"];
+    case "uvx":
+      return ["uv", "--version"];
+    case "docker":
+      return ["docker", "info"];
+    case "npm":
+    case "tool":
+    case "speech":
+      return [id, "--version"];
+    default:
+      return null;
+  }
+}
+
+export function probeComponent(id: string, kind: string, container?: string): Health {
+  const bin = kind === "claudedriver" ? "claude" : kind === "codexdriver" ? "codex" : id;
+  const path = which(bin);
+  if (!path) return { present: false, healthy: false, detail: "not found on PATH" };
+
+  switch (kind) {
+    case "uvx":
+      // the tool itself is runtime-fetched; health = uv exists
+      return { present: true, healthy: true, detail: "runtime-fetched via uv" };
+    case "docker": {
+      if (!container) return { present: true, healthy: false, detail: "no container specified" };
+      const r = run(["docker", "ps", "--filter", `name=${container}`, "--format", "{{.Names}}"]);
+      const running = r.out.includes(container);
+      return { present: true, healthy: running, detail: running ? "container running" : "container not running" };
+    }
+    case "speech":
+      return { present: true, healthy: true, detail: "engine applied via cuthol setup" };
+    default: {
+      const cmd = probeCmd(id, kind);
+      if (!cmd) return { present: true, healthy: false, detail: "no probe defined" };
+      const r = run(cmd);
+      const semver = r.out.match(/\d+\.\d+\.\d+/);
+      return {
+        present: true,
+        healthy: r.code === 0,
+        detail: r.code === 0 ? (semver ? `${bin} ${semver[0]}` : `${bin} ok`) : `probe failed (exit ${r.code})`,
+      };
+    }
+  }
+}

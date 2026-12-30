@@ -21,3 +21,15 @@ No separate `plan` verb. `vidagent install` carries planning (single surface):
 platforms/win32 removed: the portable CLI is the edition. Any still-useful win32
 knowledge lives in maintainer/systems/windows-quirks.md; the shell-toolbox patterns
 (register, NSIS) are re-derivable from receipts if a win32 CLI target is ever wanted.
+
+## Amendment (2026-12-30, same day)
+- `--json` dropped from install: the plan is ALWAYS printed (health-annotated), then
+  TTY confirm, then apply; --yes skips the confirm. Machine plans can be re-derived
+  from packages/core later if the dashboard needs them.
+- **Smart install:** every step is probed before apply - healthy -> [skip],
+  present-but-broken -> [recover] (reinstall), absent -> [install]; --force reworks all.
+  (Ensure-Tool parity; no duplicate work on stable builds.)
+- **Global install:** `bun link` from apps/cli (shim at ~/.bun/bin) is the dev-global.
+  The earlier `npm install -g .` experiment was removed - its shim shadowed the bun-link
+  one and went stale (npm copies on install; bun link symlinks, so edits are live).
+  pnpm is not used anywhere (decision 0007).
