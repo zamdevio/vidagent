@@ -72,7 +72,7 @@ export async function wireCommand(args: string[]): Promise<void> {
   const tokenName = driver === "claude" ? "claude-studio" : "codex-studio";
   let mint = ocx.mintToken(tokenName, upstream);
   if (!mint.ok && mint.exists) {
-    const redo = flagsYes || (isTTY() ? await askConfirm(`token '${tokenName}' exists - remove and re-mint?`) : false);
+    const redo = flagsYes || (isTTY() ? await askConfirm(`token '${tokenName}' exists - remove and re-mint?`) : true);
     if (!redo) {
       msg.info(`keeping existing token - nothing changed (re-run to re-mint)`);
       return;
@@ -114,9 +114,8 @@ export async function wireCommand(args: string[]): Promise<void> {
   if (activation.rcUpdated) row("ok", "shell", `sourced from ${activation.rcUpdated}`);
   if (fish) row("ok", "fish", `sourced from ${fish}`);
   if (activation.setxCount) row("ok", "win32", `${activation.setxCount} var(s) via setx`);
-  msg.info(`restart terminals (or: source ${activation.sh})`);
 
-  // 5. guidance
+  // 5. guidance (one restart line, then per-driver test hint)
   msg.info(`restart terminals (or: source ${activation.sh})`);
   if (driver === "claude") msg.info("test: open agentcut Studio - its chat box should detect 'claude' now");
   else msg.info(`test: codex config at ${codexConfigPath()} points at the hub`);
