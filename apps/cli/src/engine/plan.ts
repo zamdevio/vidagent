@@ -90,7 +90,12 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
   if (needsUv || explicit.size === 0) chosen.add("uv"); // uvx kinds depend on uv
 
   for (const id of chosen) {
-    const c = allById.get(id)!;
+    const c = allById.get(id);
+    if (!c) {
+      // unknown id in --id list: never silently vanish
+      skipped.push({ id, reason: "unknown component id (not in the manifest)" });
+      continue;
+    }
     const actions: PlanAction[] = [];
 
     if (!isPortableKind(c.kind)) {

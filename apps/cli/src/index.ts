@@ -23,18 +23,23 @@ hub feeding Claude Code / Codex. Everything runs on your machine.
 Common start:  vidagent install --yes      then open OpenCode and talk.
 Docs:          docs/brain-lane.md (which brain?), docs/examples.md (prompts).`;
 
-function parseFlags(argv: string[], valueFlags = new Set<string>()) {
+const VALUE_FLAGS = new Set(["id", "lane", "data"]);
+function parseFlags(argv: string[]) {
   const flags: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--") continue;
     if (a.startsWith("--")) {
-      const key = a.slice(2);
-      if (valueFlags.has(key)) {
-        const v = argv[++i];
+      const raw = a.slice(2);
+      const eq = raw.indexOf("=");
+      const key = eq !== -1 ? raw.slice(0, eq) : raw;
+      let v: string | undefined = eq !== -1 ? raw.slice(eq + 1) : undefined;
+      if (v === undefined && VALUE_FLAGS.has(key)) {
+        v = argv[++i];
         if (v === undefined) throw new Error(`--${key} needs a value`);
-        flags[key] = flags[key] ? `${flags[key]},${v}` : v;
-      } else flags[key] = true;
+      }
+      if (v !== undefined) flags[key] = flags[key] ? `${flags[key]},${v}` : v;
+      else flags[key] = true;
     } else if (a.startsWith("-") && a.length > 1) {
       if (a === "-h") flags.help = true;
       else flags[a.slice(1)] = true;
@@ -84,12 +89,13 @@ try {
       await doctorCommand();
       break;
     case "install": {
-      const f = parseFlags(args, new Set(["id"]));
-      if (f._pos) f.id = f.id ? `${f.id},${f._pos}` : f._pos;
+      const f = parseFlags(args);
+      if (f._pos && !f.id) f.id = f._pos; // positional ids still work: vidagent install kinocut
       await installCommand({
         yes: Boolean(f.yes),
         dryRun: Boolean(f["dry-run"]),
         force: Boolean(f.force),
+        lane: typeof f.lane === "string" ? f.lane : undefined,
         selected: typeof f.id === "string" ? f.id.split(",") : [],
       });
       break;

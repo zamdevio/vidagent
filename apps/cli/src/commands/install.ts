@@ -21,6 +21,7 @@ export interface InstallFlags {
 }
 
 export async function installCommand(flags: InstallFlags): Promise<void> {
+  if (process.env.VID_DEBUG) console.log("[debug] flags:", JSON.stringify(flags));
   const t0 = performance.now();
   const platform: Platform =
     process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "win32" : "linux";
