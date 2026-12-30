@@ -15,8 +15,8 @@ export function diagnoseDockerFailure(output: string): DockerDiagnosis {
   const notFound = /Unable to find image|pull access denied/i.test(output);
   const auth = denied || (notFound && /denied/.test(output));
   let hint: string | null = null;
-  if (!daemon) hint = "docker daemon is not running (or socket permission) - start Docker Desktop / `sudo systemctl start docker`";
-  else if (auth && denied) hint = "registry auth: run `docker login ghcr.io` (registry denied the pull)";
+  if (!daemon) hint = "docker daemon is not running (or socket permission) - start Docker Desktop / sudo systemctl start docker";
+  else if (auth && denied) hint = "registry auth: run 'docker login ghcr.io' (any username, your PAT as password) then re-run 'vidagent install'";
   else if (notFound) hint = "image not found locally and pull failed - check the image name/tag";
   return { daemon, auth, imageLocal: !notFound, hint };
 }

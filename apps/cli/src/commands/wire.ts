@@ -1,7 +1,7 @@
 // apps/cli/src/commands/wire.ts - lane-B driver wiring: mint ocproxy client tokens,
 // write driver env/config, persist env for terminals. `vidagent wire claude|codex`.
 import { readCodexBaseUrls } from "../engine/drivers";
-import { section, row, msg, footer, fmt, askConfirm, isTTY } from "../ui";
+import { section, row, msg, footer, fmt, askConfirm, isTTY, askLine } from "../ui";
 import { VERSION } from "../version";
 import { setManagedEnv, activateShellEnv, ensureFishSource, readManaged } from "../engine/config";
 import * as ocx from "../engine/ocproxy";
@@ -35,12 +35,8 @@ export async function wireCommand(args: string[]): Promise<void> {
   if (!upstream) {
     if (ups.length === 1) upstream = ups[0];
     else if (ups.length > 1 && isTTY()) {
-      // pick from existing
       console.log(`  ${fmt.dim("enabled upstreams:")} ${ups.join(", ")}`);
-      process.stdout.write("  route through which upstream? [Enter = first] ");
-      const buf = await Bun.stdin.stream()[Symbol.asyncIterator]().next();
-      const answer = (buf.value ? new TextDecoder().decode(buf.value) : "").trim();
-      upstream = answer || ups[0];
+      upstream = await askLine("route through which upstream?", ups[0]);
     } else if (ups.length > 1) {
       upstream = ups[0];
     }

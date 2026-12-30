@@ -1,6 +1,7 @@
 // apps/cli/src/ui.ts - compact, clean log system with hierarchy.
-// TTY: unicode symbols + clack prompts. non-TTY: plain, script-safe.
-// Hierarchy: cyan component name > dim command lines > gray detail.
+// TTY: unicode symbols + clack prompts. non-TTY: plain text, script-safe.
+// Prompt helper: one locked read helper for ALL stdin reads (fixes
+// "ReadableStream is locked" when multiple reads race).
 import * as clack from "@clack/prompts";
 
 export const noColor = Boolean(process.env.NO_COLOR) || !process.stdout.isTTY;
@@ -15,19 +16,16 @@ export const fmt = {
   yellow: (s: string) => c("33", s),
   red: (s: string) => c("31", s),
   cyan: (s: string) => c("36", s),
-  // log hierarchy colors
+  magenta: (s: string) => c("35", s),
   head: (s: string) => c("1;36", s),   // bright cyan: component names
   cmd: (s: string) => c("90", s),      // bright-black: commands being run
-  detail: (s: string) => c("90", s),   // detail/notes
+  alias: (s: string) => c("2;33", s),  // dim amber: alias column
 };
 
-export const sym = {
-  ok: "✓", fail: "✗", warn: "⚠", skip: "○", run: "→", wait: "◌", info: "·",
-};
+export const sym = { ok: "✓", fail: "✗", warn: "⚠", skip: "○", run: "→", wait: "◌", info: "·" };
 
 const NAME_W = 14;
 
-// ── sections ────────────────────────────────────────────────────────────────
 export function section(title = ""): void {
   const t = title ? ` ${title} ` : "  ";
   const rest = Math.max(4, 62 - t.length);
@@ -35,7 +33,6 @@ export function section(title = ""): void {
 }
 
 export type RowState = "ok" | "fail" | "warn" | "skip" | "run" | "wait" | "info";
-
 const STATE_COLOR: Record<string, (s: string) => string> = {
   ok: fmt.green, fail: fmt.red, warn: fmt.yellow, skip: fmt.dim, run: fmt.cyan, wait: fmt.dim, info: fmt.dim,
 };
@@ -48,19 +45,14 @@ export function row(state: RowState, name: string, detail = ""): void {
   console.log(`  ${s} ${fmt.head(name.padEnd(NAME_W))} ${detail ? fmt.dim(detail) : ""}`);
 }
 
-// command line shown while executing (dim, truncated)
 export function cmdLine(cmd: string): void {
   console.log(`    ${fmt.cmd("$ " + cmd.slice(0, 80))}`);
 }
-
-// output line from a running command (dim, last-meaningful only)
 export function outLine(text: string): void {
   const t = text.trim();
-  if (!t) return;
-  console.log(`    ${fmt.cmd(t.slice(0, 88))}`);
+  if (t) console.log(`    ${fmt.cmd(t.slice(0, 88))}`);
 }
 
-// ── messages ────────────────────────────────────────────────────────────────
 export const msg = {
   ok: (m: string) => console.log(`  ${fmt.green(sym.ok)} ${m}`),
   fail: (m: string) => console.log(`  ${fmt.red(sym.fail)} ${m}`),
@@ -69,12 +61,28 @@ export const msg = {
   run: (m: string) => console.log(`  ${fmt.cyan(sym.run)} ${m}`),
 };
 
-// compact footer with counts
 export function footer(parts: string[], ms?: number): void {
   console.log(`\n  ${parts.filter(Boolean).join(fmt.dim(" · "))}${ms !== undefined ? fmt.dim(`  ${Math.round(ms)}ms`) : ""}`);
 }
 
-// ── TTY prompts (clack) with non-TTY fallbacks ──────────────────────────────
+// ── stdin: single locked reader (fixes double-consume crashes) ───────────────
+let stdinReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+async function readLineFromStdin(): Promise<string> {
+  try {
+    if (!stdinReader) stdinReader = process.stdin.getReader();
+    const { value, done } = await stdinReader.read();
+    if (done) return "";
+    const text = new TextDecoder().decode(value);
+    return text.replace(/\r?\n$/, "").trim();
+  } catch {
+    return "";
+  }
+}
+export function releaseStdin(): void {
+  try { stdinReader?.releaseLock(); } catch {}
+  stdinReader = null;
+}
+
 export const isTTY = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
 
 export async function askConfirm(message: string): Promise<boolean> {
@@ -87,12 +95,7 @@ export async function askConfirm(message: string): Promise<boolean> {
   return r === true;
 }
 
-export interface Choice {
-  value: string;
-  label: string;
-  hint?: string;
-  selected?: boolean;
-}
+export interface Choice { value: string; label: string; hint?: string; selected?: boolean }
 
 export async function askMulti(message: string, choices: Choice[]): Promise<string[]> {
   if (!isTTY()) return choices.filter((x) => x.selected).map((x) => x.value);
@@ -109,12 +112,18 @@ export async function askMulti(message: string, choices: Choice[]): Promise<stri
   return r as string[];
 }
 
-// legacy aliases (older imports)
+// raw prompt with the shared reader (arrow keys echo but Enter is what counts)
+export async function askLine(message: string, fallback = ""): Promise<string> {
+  if (!isTTY()) return fallback;
+  process.stdout.write(`  ${message}${fallback ? fmt.dim(` [${fallback}]`) : ""}: `);
+  const answer = await readLineFromStdin();
+  return answer || fallback;
+}
+
+// legacy aliases
 export const error = (m: string) => console.log(`  ${fmt.red(sym.fail)} ${m}`);
 export const uiError = error;
 export const uiOk = (m: string) => msg.ok(m);
 export const uiWarn = (m: string) => msg.warn(m);
 export const uiInfo = (m: string) => msg.info(m);
-export function banner(title: string): string {
-  return fmt.bold(title);
-}
+export function banner(title: string): string { return fmt.bold(title); }

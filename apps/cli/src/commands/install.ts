@@ -173,7 +173,7 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     }
   }
   if (plan.steps.some((s) => s.id === "yabbe")) {
-    steps.push("yabbe: docker login ghcr.io first, then re-run 'vidagent install'");
+    steps.push("yabbe: docker login ghcr.io (username = your GitHub handle, password = a PAT with read:packages), then re-run 'vidagent install --yes'");
   }
   steps.push("vidagent doctor — verify everything");
   for (const st of steps) msg.info(st);

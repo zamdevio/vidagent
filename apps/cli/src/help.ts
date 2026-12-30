@@ -71,8 +71,7 @@ export const COMMANDS: Record<string, CmdHelp> = {
       ["-h, --help", "Show this help"],
     ],
     detail: [
-      "Brain-lane rule (decision 0006): at least one lane (opencode OR ocproxy) is required.",
-      "Lane A = opencode cli, lane B = ocproxy hub; both may be present.",
+      "At least one brain lane (opencode OR ocproxy) is required - both may be present.",
     ],
     related: ["install"],
   },
@@ -149,6 +148,10 @@ export const COMMANDS: Record<string, CmdHelp> = {
 
 const GH = "https://github.com/zamdevio/vidagent";
 
+const ALIASES: Record<string, string> = {
+  install: "i", uninstall: "uni", upgrade: "up", version: "ver",
+};
+
 export function helpIndex(): string {
   const lines = [
     fmt.bold("vidagent") + fmt.dim(" — free local video editing with AI agents"),
@@ -157,12 +160,16 @@ export function helpIndex(): string {
     `  ${C("vidagent")} <command> [options]`,
     "",
     fmt.bold("Commands:"),
-    ...Object.values(COMMANDS).map(
-      (c) => `  ${C(c.name.padEnd(10))} ${c.summary}`
-    ),
+    ...Object.values(COMMANDS)
+      .filter((c) => c.name !== "about") // dedicated printer, not a workflow command
+      .map((c) => {
+        const alias = ALIASES[c.name];
+        const nameCol = alias ? `${fmt.alias(alias + "|")}${C(c.name)}` : C(c.name);
+        return `  ${nameCol.padEnd(14)} ${c.summary}`;
+      }),
     "",
     fmt.bold("Docs:"),
-    `  ${C(GH)}`,  // gh link - not every user has the repo locally
+    `  ${C("https://github.com/zamdevio/vidagent")}`,
     "",
     fmt.dim(`Run 'vidagent help <command>' for one command. 'vidagent help' lists all.`),
   ];

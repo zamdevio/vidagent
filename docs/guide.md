@@ -59,6 +59,20 @@ vidagent doctor
 Shows the manifest, tools, your active brain lane, MCP wiring, and drivers — with
 counts and fix hints. Exit code is non-zero when something is broken (script-friendly).
 
+## Adding YABBE (the browser editor, optional)
+
+YABBE's image is on GitHub's container registry, which needs a one-time login:
+
+```bash
+# 1. create a Personal Access Token at github.com/settings/tokens (scope: read:packages)
+# 2. login (username = your GitHub handle, password = the token)
+docker login ghcr.io
+# 3. then install normally
+vidagent install --yes
+```
+
+YABBE runs at http://localhost:8000 and you can watch edits land live in the browser.
+
 ## Keep it fresh
 
 ```bash
