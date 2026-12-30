@@ -22,8 +22,10 @@ function version(cmd: string, args = ["--version"]): string {
   try {
     const r = Bun.spawnSync([cmd, ...args], { stdout: "pipe", stderr: "pipe" });
     const out = `${r.stdout}${r.stderr}`;
-    const m = out.match(/\d+\.\d+\.\d+/);
-    return m ? m[0] : (out.trim().split("\n")[0] || "?").slice(0, 40);
+    // node internals leak into some CLI version outputs - strip them first
+    const clean = out.replace(/node:internal[\s\S]*$/m, "").trim();
+    const m = clean.match(/(^|\s)(\d+\.\d+\.\d+)/);
+    return m ? m[2] : (clean.split("\n")[0] || "?").slice(0, 40);
   } catch {
     return "?";
   }
@@ -72,6 +74,34 @@ export async function doctorCommand(): Promise<void> {
       rows.push(installed
         ? { state: "ok", name: "speech", detail: "engine installed" }
         : { state: "skip", name: "speech", detail: "engine not downloaded" });
+      continue;
+    }
+    if (c.kind === "uvx") {
+      // uvx tools are runtime-fetched: healthy = uv present (fetch happens on use)
+      rows.push(which("uv")
+        ? { state: "ok", name: c.id, detail: "runtime-fetched via uv" }
+        : { state: "skip", name: c.id, detail: "uv not installed" });
+      continue;
+    }
+    if (c.kind === "docker") {
+      // docker kind: container state is the truth (image built locally counts)
+      if (!which("docker")) {
+        rows.push({ state: "skip", name: c.id, detail: "docker not installed" });
+        continue;
+      }
+      const container = (c as { container?: string }).container ?? c.id;
+      const running = Bun.spawnSync(["docker", "ps", "--filter", `name=${container}`, "--format", "{{.Names}}"], { stdout: "pipe" });
+      const all = Bun.spawnSync(["docker", "ps", "-a", "--filter", `name=${container}`, "--format", "{{.Names}}"], { stdout: "pipe" });
+      if (String(running.stdout).includes(container))
+        rows.push({ state: "ok", name: c.id, detail: "container running" });
+      else if (String(all.stdout).includes(container))
+        rows.push({ state: "ok", name: c.id, detail: "container exists (stopped) - start: docker start " + container });
+      else {
+        const img = Bun.spawnSync(["docker", "images", "-q", `${c.id}:local`], { stdout: "pipe" });
+        rows.push(String(img.stdout).trim()
+          ? { state: "ok", name: c.id, detail: "image built (container removed) - docker run" }
+          : { state: "skip", name: c.id, detail: "not installed" });
+      }
       continue;
     }
     const bin = BIN[c.id] ?? c.id;

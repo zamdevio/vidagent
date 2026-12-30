@@ -3,6 +3,12 @@
 // input, arrow keys), and safe cleanup. Login state is per docker context: WSL has
 // its own ~/.docker/config.json, separate from Windows Docker Desktop logins.
 import { row, msg, askConfirm, isTTY, fmt } from "../ui";
+
+function which(cmd: string): boolean {
+  try {
+    return Bun.spawnSync(["which", cmd], { stdout: "pipe" }).exitCode === 0;
+  } catch { return false; }
+}
 import { existsSync } from "node:fs";
 import * as clack from "@clack/prompts";
 import { join } from "node:path";
@@ -56,6 +62,49 @@ export function dockerLoginGHCR(username: string, token: string): { ok: boolean;
     { stdout: "pipe", stderr: "pipe" });
   const out = `${String(p.stdout)}${String(p.stderr)}`.trim();
   return { ok: p.exitCode === 0, output: out };
+}
+
+export function dockerImageExists(tag: string): boolean {
+  const r = Bun.spawnSync(["docker", "images", "-q", tag], { stdout: "pipe" });
+  return String(r.stdout).trim().length > 0;
+}
+
+export function dockerContainerState(name: string): "running" | "stopped" | "absent" {
+  const running = Bun.spawnSync(["docker", "ps", "--filter", `name=${name}`, "--format", "{{.Names}}"], { stdout: "pipe" });
+  if (String(running.stdout).includes(name)) return "running";
+  const all = Bun.spawnSync(["docker", "ps", "-a", "--filter", `name=${name}`, "--format", "{{.Names}}"], { stdout: "pipe" });
+  if (String(all.stdout).includes(name)) return "stopped";
+  return "absent";
+}
+
+// cross-platform docker install (official channels only)
+export async function installDocker(opts: { autoYes?: boolean } = {}): Promise<boolean> {
+  const go = opts.autoYes || isTTY() ? await askConfirm("Install Docker now?") : false;
+  if (!go) return false;
+  switch (process.platform) {
+    case "linux":
+      cmdLine("curl -fsSL https://get.docker.com | sh");
+      { const p = Bun.spawn(["sh", "-c", "curl -fsSL https://get.docker.com | sh"], { stdout: "pipe", stderr: "pipe" });
+        await new Response(p.stdout).text(); await new Response(p.stderr).text();
+        if ((await p.exited) !== 0) { msg.fail("docker install failed"); return false; } }
+      break;
+    case "darwin":
+      cmdLine("brew install --cask docker");
+      { const p = Bun.spawn(["brew", "install", "--cask", "docker"], { stdout: "pipe", stderr: "pipe" });
+        await new Response(p.stdout).text(); await new Response(p.stderr).text();
+        if ((await p.exited) !== 0) { msg.fail("docker install failed"); return false; } }
+      msg.info("start Docker Desktop once (license accept), then re-run");
+      break;
+    case "win32":
+      cmdLine("winget install Docker.DockerDesktop");
+      { const p = Bun.spawn(["winget", "install", "--id", "Docker.DockerDesktop", "-e", "--silent",
+          "--accept-package-agreements", "--accept-source-agreements"], { stdout: "pipe", stderr: "pipe" });
+        await new Response(p.stdout).text(); await new Response(p.stderr).text(); }
+      msg.info("REBOOT if asked, start Docker Desktop once, then re-run");
+      break;
+  }
+  msg.ok("docker installed - start it and re-run 'vidagent install --id <component>'");
+  return true;
 }
 
 export async function dockerPull(image: string): Promise<{ ok: boolean; output: string }> {
@@ -122,6 +171,18 @@ export async function runDockerComponent(
   opts: { autoYes?: boolean } = {}
 ): Promise<{ ok: boolean; output: string }> {
   const image = comp?.image ?? "";
+  const container = comp?.container ?? image.split("/").at(-1)?.replace(/:.*/, "") ?? "vidagent-docker";
+
+  // docker binary missing -> cross-platform install (only when a docker component needs it)
+  if (!which("docker")) {
+    row("warn", "docker", "not installed - needed for this component");
+    const { installDocker } = await import("./docker");
+    const installed = await installDocker(opts);
+    if (!installed || !which("docker")) {
+      return { ok: false, output: "docker not available after install attempt" };
+    }
+  }
+
   if (!daemonAlive()) {
     row("warn", "docker", "daemon not running - start Docker Desktop (or: sudo systemctl start docker)");
     return { ok: false, output: "daemon down" };
@@ -131,6 +192,22 @@ export async function runDockerComponent(
   if (comp?.port) runArgs.push("-p", comp.port);
   const volName = `${comp?.container ?? "vidagent"}-data`;
   runArgs.push("-v", `${volName}:/data`);
+  runArgs.push("--name", container); // named container so the health probe finds it
+
+  // dedupe: remove stopped duplicates of the same named container
+  const cs = dockerContainerState(container);
+  if (cs === "stopped") {
+    Bun.spawnSync(["docker", "rm", "-f", container]);
+  }
+
+  // short-circuit: local tag already built -> just run it (no registry round-trip)
+  if (comp?.localTag && dockerImageExists(comp.localTag)) {
+    const run = await dockerRun(comp.localTag, runArgs);
+    if (run.ok) {
+      row("ok", "run", `${comp.localTag} (local image)`);
+      return { ok: true, output: run.output };
+    }
+  }
 
   // method 1: registry pull
   const pull = await dockerPull(image);
@@ -168,6 +245,13 @@ export async function runDockerComponent(
 
   // method 2: build from source (stable path when the image is private/unpublished)
   if (comp?.sourceRepo && comp?.localTag) {
+    if (dockerImageExists(comp.localTag)) {
+      const run = await dockerRun(comp.localTag, runArgs);
+      if (run.ok) {
+        msg.ok(`running ${comp.localTag} (already built)`);
+        return { ok: true, output: run.output };
+      }
+    }
     msg.warn("registry image unavailable - building locally from source");
     const built = await buildFromSource(comp.sourceRepo, comp.localTag);
     if (built.ok) {
