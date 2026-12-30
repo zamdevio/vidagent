@@ -27,7 +27,7 @@ vidagent works fully without ocproxy. Tick it in setup only for the multi-client
 # upstream = your freeai.com key
 ocproxy upstream add freeai --type openai --base-url https://freeai.com/v1 --api-key <KEY>
 # client token for OpenCode (vidagent generates the secret and wires OpenCode to it)
-ocproxy token add vidagent-opencode <secret> --upstream freeai --protocol openai
+vidagent wire claude   # or: wire codex — mints the client token + wires the driver
 ```
 
 Result: OpenCode's provider becomes `http://127.0.0.1:7410/v1` with the generated client
