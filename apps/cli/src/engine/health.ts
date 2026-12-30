@@ -65,8 +65,12 @@ export function probeComponent(id: string, kind: string, container?: string): He
     default: {
       const cmd = probeCmd(id, kind);
       if (!cmd) return { present: true, healthy: false, detail: "no probe defined" };
-      const r = run(cmd);
-      const semver = r.out.match(/\d+\.\d+\.\d+/);
+      let r = run(cmd);
+      if (r.code !== 0 && id === "ffmpeg") {
+        // some ffmpeg builds reject --version (double dash); retry the classic form
+        r = run(["ffmpeg", "-version"]);
+      }
+      const semver = r.out.match(/\d+\.\d+(\.\d+)?/);
       return {
         present: true,
         healthy: r.code === 0,
