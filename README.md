@@ -37,18 +37,33 @@ model drives them.
 
 ## 🚀 Quick start
 
+**Standalone (recommended — no bun needed):**
+
+```bash
+# linux / macOS / WSL
+curl -fsSL https://raw.githubusercontent.com/zamdevio/vidagent/main/scripts/install.sh | bash
+
+# windows (PowerShell)
+irm https://raw.githubusercontent.com/zamdevio/vidagent/main/scripts/install.ps1 | iex
+```
+
+**npm (if you have bun):**
+
+```bash
+npm install -g vidagent
+```
+
+**From source (dev / contributes):**
+
 ```bash
 git clone https://github.com/zamdevio/vidagent ~/Tools/vidagent
 cd ~/Tools/vidagent/apps/cli && bun link && cd ../..
+```
 
+Then:
+
+```bash
 vidagent install        # asks your lane, shows the plan, installs deps
-```
-
-Then open your lane's client and talk:
-
-```
-Trim the first 10 seconds of ~/Videos/pencil.mp4, add a title 'Hello',
-and save next to the original.
 ```
 
 Full walk-through: [docs/guide.md](docs/guide.md).
@@ -75,7 +90,8 @@ Full walk-through: [docs/guide.md](docs/guide.md).
   managed dir before every touch, with auto-rollback
 - **Cross-shell env** — one managed store, generated `env.sh` (sh/bash/zsh) +
   `env.fish` (fish) + `setx` on Windows
-- **Self-upgrade** — tags API + SHA256SUMS verification + atomic binary swap
+- **Self-upgrade** — install-method-aware (bun link blocked, npm → package manager, standalone → artifact swap)
+- **Release pipeline** — CI: 5-target compile + SHA256SUMS + GitHub release + npm trusted publishing
 
 ## 📚 Docs
 

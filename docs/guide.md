@@ -17,22 +17,39 @@ Two free ways to get the brain — details in [brain-lane.md](https://github.com
 
 ## Install (60 seconds)
 
+**Standalone (recommended — no bun needed):**
+
 ```bash
-# get the repo
+# linux / macOS / WSL
+curl -fsSL https://raw.githubusercontent.com/zamdevio/vidagent/main/scripts/install.sh | bash
+
+# windows (PowerShell)
+irm https://raw.githubusercontent.com/zamdevio/vidagent/main/scripts/install.ps1 | iex
+```
+
+**npm (if you have bun already):**
+
+```bash
+npm install -g vidagent
+```
+
+**From source (dev / contributes):**
+
+```bash
 git clone https://github.com/zamdevio/vidagent ~/Tools/vidagent
-cd ~/Tools/vidagent
+cd ~/Tools/vidagent/apps/cli && bun link && cd ../..
+```
 
-# dev-global the CLI (bun link symlinks - edits stay live)
-cd apps/cli && bun link && cd ../..
+Then:
 
-# pick your lane and install its deps
+```bash
 vidagent install              # asks which lane in a picker, shows the plan, confirms
 ```
 
 That's it. `vidagent install` is smart: it probes what's already healthy and skips it,
 recovers broken installs, and only installs what your lane needs.
 
-Requirements: [Bun](https://bun.sh) 1.1+, ffmpeg (installed for you if missing).
+Requirements: [Bun](https://bun.sh) 1.1+ (standalone and npm paths don't need it for the binary, but the editing stack uses npm for tools).
 Works on Linux, WSL, macOS, Windows.
 
 ## First edit (2 minutes)

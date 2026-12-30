@@ -1,16 +1,17 @@
-// apps/cli/src/version.ts - single version source: apps/cli/package.json.
-// (The root VERSION file is retired; release pipeline verifies tag == this field.)
-import { readFileSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+// apps/cli/src/version.ts - version from the package.json.
+// At build time bun --define injects __VIDAGENT_VERSION__ (works standalone).
+// At runtime (bun link / repo dev) it reads apps/cli/package.json.
+declare const __VIDAGENT_VERSION__: string | undefined;
 
-const CLI_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-export const VERSION: string = (() => {
+function fromPackage(): string {
   try {
-    const pkg = JSON.parse(readFileSync(join(CLI_DIR, "package.json"), "utf8"));
+    // bun resolves package.json relative to the import at runtime in the repo
+    const pkg = require("../package.json");
     return String(pkg.version ?? "0.0.0");
   } catch {
     return "0.0.0";
   }
-})();
+}
+
+export const VERSION: string =
+  typeof __VIDAGENT_VERSION__ !== "undefined" ? __VIDAGENT_VERSION__ : fromPackage();

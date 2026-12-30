@@ -1,15 +1,35 @@
 {
-  "name": "@vidagent/cli",
+  "name": "vidagent",
   "version": "1.0.3",
   "type": "module",
   "bin": {
-    "vidagent": "./src/index.ts"
+    "vidagent": "./dist/cli.js"
   },
   "scripts": {
     "start": "bun run src/index.ts",
-    "build": "bun build ./src/index.ts --compile --outfile vidagent"
+    "build": "bun build ./src/index.ts --compile --outfile vidagent",
+    "prepublishOnly": "bun build ./src/index.ts --target bun --outfile ./dist/cli.js --define '__VIDAGENT_VERSION__:\"'$(node -p \"require('./package.json').version\")'\"'"
   },
-  "dependencies": {
-    "@vidagent/core": "workspace:*"
-  }
+  "description": "Free local video editing with AI agents \u2014 install a local editing stack (cuthol, agentcut, kinocut) and wire a brain lane (OpenCode or ocproxy).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zamdevio/vidagent.git"
+  },
+  "homepage": "https://github.com/zamdevio/vidagent#readme",
+  "keywords": [
+    "video",
+    "editing",
+    "ai-agents",
+    "mcp",
+    "ffmpeg",
+    "opencode",
+    "ocproxy",
+    "cli"
+  ],
+  "files": [
+    "dist/",
+    "LICENSE",
+    "README.md"
+  ]
 }
