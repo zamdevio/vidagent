@@ -118,8 +118,8 @@ export async function doctorCommand(): Promise<void> {
     : { state: "warn", name: "mcp", detail: "none wired - vidagent install --yes" });
   const provider = cfg.provider?.openai;
   rows.push(provider?.baseURL
-    ? { state: "ok", name: "provider", detail: `${provider.baseURL}${provider.apiKey ? "" : " (no key)"}` }
-    : { state: "skip", name: "provider", detail: "not set (lane A free-lane is fine)" });
+    ? { state: "ok", name: "brain provider", detail: `${provider.baseURL}${provider.apiKey ? "" : " (no key)"}` }
+    : { state: "skip", name: "brain provider", detail: "not set (lane A free-lane is fine)" });
 
   const codexUrls = readCodexBaseUrls();
   if (codexUrls.length) rows.push({ state: "ok", name: "codex driver", detail: codexUrls.join(", ") });

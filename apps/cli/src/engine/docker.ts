@@ -198,6 +198,10 @@ export async function runDockerComponent(
   const cs = dockerContainerState(container);
   if (cs === "stopped") {
     Bun.spawnSync(["docker", "rm", "-f", container]);
+  } else if (cs === "running") {
+    // already running = healthy, skip entirely (no conflict error, no rebuild)
+    row("ok", "run", `${container} container already running`);
+    return { ok: true, output: "already running" };
   }
 
   // short-circuit: local tag already built -> just run it (no registry round-trip)
