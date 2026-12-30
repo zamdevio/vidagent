@@ -4,12 +4,9 @@ The **cross-platform manifest contract** for both vidagent editions.
 
 | File | Consumer | Status |
 |---|---|---|
-| `components.json` | Bun engine (`apps/cli`) — **canonical, edit this** | ✅ zod-validated |
-| `platforms/win32/config/components.psd1` | win32 PowerShell edition | ⚙️ **GENERATED** — `bun run manifest:gen` |
+| `components.json` | Bun engine (`apps/cli`) + dashboard (`apps/web`) — **single source** | ✅ zod-validated |
 
-## The one rule
-Edit `components.json`, then run `bun run manifest:gen` to regenerate the psd1 mirror.
-Never hand-edit the psd1. `bun run manifest:check` validates the contract.
+The psd1 mirror was retired with the win32 edition (decision 0007 amendment).
 
 ## Tooling (stage 1 ✅)
 | Tool | What | Verify |

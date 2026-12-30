@@ -4,9 +4,10 @@
 // Smart: healthy installs are SKIPPED; present-but-broken builds are RECOVERED;
 // --force reworks everything regardless.
 import { loadManifest } from "../../../../packages/manifest/src/index";
-import { buildInstallPlan, planToText, type Platform } from "../engine/plan";
+import { buildInstallPlan, type Platform } from "../engine/plan";
 import { probeComponent } from "../engine/health";
 import { runAction } from "../engine/runner";
+import { section, row, footer, msg, fmt, askConfirm, isTTY } from "../ui";
 
 export interface InstallFlags {
   yes?: boolean;
@@ -15,16 +16,7 @@ export interface InstallFlags {
   selected?: string[];
 }
 
-const isTTY = () => Boolean(process.stdin.isTTY);
 
-async function confirm(prompt: string): Promise<boolean> {
-  if (!isTTY()) return false;
-  process.stdout.write(`${prompt} [y/N] `);
-  const it = Bun.stdin.stream()[Symbol.asyncIterator]();
-  const first = await it.next();
-  const answer = (first.value ? new TextDecoder().decode(first.value) : "").trim().toLowerCase();
-  return answer === "y" || answer === "yes";
-}
 
 export async function installCommand(flags: InstallFlags): Promise<void> {
   const platform: Platform =
@@ -54,9 +46,12 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     else step.status = "recover";
   }
 
-  console.log("=== vidagent install plan ===");
-  console.log(planToText(plan));
-  for (const s of plan.skipped) console.log(`  - ${s.id}: ${s.reason}`);
+  section("plan");
+  for (const s of plan.steps) {
+    const state = s.status === "skip" ? "skip" : s.status === "recover" ? "warn" : s.status === "none" ? "skip" : "run";
+    row(state, s.id, s.healthDetail || s.status || "");
+  }
+  for (const s of plan.skipped) row("skip", s.id, s.reason);
 
   const counts = plan.steps.reduce(
     (acc, s) => ({ install: 0, recover: 0, skip: 0, none: 0, ...acc, [s.status ?? "install"]: acc[s.status ?? "install"] + 1 }),

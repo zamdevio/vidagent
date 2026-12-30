@@ -1,9 +1,16 @@
-// apps/cli/src/engine/uninstall.ts - portable uninstall: plan + execute from the manifest.
-// Parity target: platforms/win32/core/uninstall.ps1 (presence detection included).
+// apps/cli/src/engine/uninstall.ts - uninstall planner with app/data separation.
+// Apps (binaries, npm globals, services) are removed by default. User data
+// (configs, workspaces, caches) is KEPT by default and only removed when
+// explicitly selected (TTY picker), --delete-all, or --data <path> extras.
 import type { Manifest } from "../../../../packages/manifest/src/index";
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+
+export interface UninstallPart {
+  actions: string[];
+  paths: string[]; // resolved paths this part touches (shown to the user)
+}
 
 export interface UninstallItem {
   id: string;
@@ -11,7 +18,8 @@ export interface UninstallItem {
   kind: string;
   present: boolean;
   confirm?: boolean;
-  actions: string[]; // human-readable removal steps the runner executes
+  app: UninstallPart;
+  data: UninstallPart;
 }
 
 function expand(p: string): string {
@@ -27,80 +35,101 @@ function which(cmd: string): boolean {
   }
 }
 
+const EXISTING = (paths: string[]) => paths.map(expand).filter((p) => existsSync(p));
+
 export function buildUninstallPlan(m: Manifest, selected: string[]): UninstallItem[] {
   const sel = new Set(selected);
   const items: UninstallItem[] = [];
-  for (const section of ["apps", "data"] as const) {
-    for (const e of m[section]) {
-      if (selected.length && !sel.has(e.id)) continue;
-      const actions: string[] = [];
-      let present = false;
 
-      if (e.paths?.length) {
-        const hits = e.paths.map(expand).filter((p) => existsSync(p));
-        present = hits.length > 0;
-        for (const h of hits) actions.push(`rm -rf ${h}`);
-      }
-      switch (e.kind) {
-        case "ocproxy":
-          if (which("ocproxy")) {
+  for (const e of [...m.apps, ...m.data]) {
+    if (selected.length && !sel.has(e.id)) continue;
+    const app: UninstallPart = { actions: [], paths: [] };
+    const data: UninstallPart = { actions: [], paths: [] };
+    let present = false;
+
+    // manifest dataPaths = user data (kept by default)
+    const dataHits = EXISTING(e.dataPaths ?? []);
+    if (dataHits.length) {
+      data.paths = dataHits;
+      for (const h of dataHits) data.actions.push(`rm -rf ${h}`);
+      present = true;
+    }
+    // manifest paths (when present on app entries) are app-side
+    const appPathHits = EXISTING((e as { paths?: string[] }).paths ?? []);
+    if (appPathHits.length) {
+      app.paths = appPathHits;
+      for (const h of appPathHits) app.actions.push(`rm -rf ${h}`);
+      present = true;
+    }
+
+    switch (e.kind) {
+      case "ocproxy":
+        if (which("ocproxy")) {
+          present = true;
+          app.actions.unshift("ocproxy service stop");
+          if (which("npm")) app.actions.push("npm uninstall -g @zamdevio/ocproxy");
+        }
+        break;
+      case "npm-uninstall":
+        if (which(e.pkg!)) {
+          present = true;
+          app.actions.push(`npm uninstall -g ${e.pkg}`);
+        }
+        break;
+      case "uv-cache":
+        if (which("uv")) {
+          present = true;
+          app.actions.push(`uv cache clean ${e.pkg}`);
+        }
+        break;
+      case "uv-remove":
+        if (which("uv") || existsSync(expand("~/.local/bin/uv"))) {
+          present = true;
+          app.actions.push("rm -f ~/.local/bin/uv ~/.local/bin/uvx");
+        }
+        break;
+      case "docker-remove":
+        if (which("docker")) {
+          const r = Bun.spawnSync(["docker", "ps", "-a", "--filter", `name=${e.container}`, "--format", "{{.Names}}"]);
+          if (String(r.stdout).includes(e.container!)) {
             present = true;
-            actions.unshift("ocproxy service stop");
+            app.actions.push(`docker rm -f ${e.container}`, `docker volume rm ${e.volume}`);
           }
-          if (which("npm")) actions.push("npm uninstall -g @zamdevio/ocproxy");
-          break;
-        case "npm-uninstall":
-          if (which(e.pkg!)) {
-            present = true;
-            actions.push(`npm uninstall -g ${e.pkg}`);
-          }
-          break;
-        case "uv-cache":
-          if (which("uv")) {
-            present = true;
-            actions.push(`uv cache clean ${e.pkg}`);
-          }
-          break;
-        case "uv-remove":
-          if (which("uv") || existsSync(expand("~/.local/bin/uv"))) {
-            present = true;
-            actions.push("rm -f ~/.local/bin/uv ~/.local/bin/uvx");
-          }
-          break;
-        case "docker-remove":
-          if (which("docker")) {
-            const r = Bun.spawnSync(["docker", "ps", "-a", "--filter", `name=${e.container}`, "--format", "{{.Names}}"]);
-            if (String(r.stdout).includes(e.container!)) {
-              present = true;
-              actions.push(`docker rm -f ${e.container}`, `docker volume rm ${e.volume}`);
-            }
-          }
-          break;
-        case "claudedriver":
-          if (which("claude")) {
-            present = true;
-            actions.push("npm uninstall -g @anthropic-ai/claude-code", "unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN");
-          }
-          break;
-        case "codexdriver":
-          if (which("codex")) {
-            present = true;
-            actions.push("npm uninstall -g @openai/codex", "unset OCPROXY_API_KEY");
-          }
-          break;
-        case "occli":
-          if (which("opencode") || existsSync(expand("~/.local/bin/opencode"))) {
-            present = true;
-            actions.push("npm uninstall -g @opencode/cli 2>/dev/null || true", "rm -f ~/.local/bin/opencode");
-          }
-          break;
-      }
-      if (present || (selected.length && sel.has(e.id))) {
-        items.push({
-          id: e.id, label: e.label, kind: e.kind, present, confirm: (e as { confirm?: boolean }).confirm,
-          actions: actions.length ? actions : ["(already absent - nothing to do)"],
-        });
-      }
+        }
+        break;
+      case "claudedriver":
+        if (which("claude")) {
+          present = true;
+          app.actions.push("npm uninstall -g @anthropic-ai/claude-code");
+        }
+        break;
+      case "codexdriver":
+        if (which("codex")) {
+          present = true;
+          app.actions.push("npm uninstall -g @openai/codex");
+        }
+        break;
+      case "occli":
+        if (which("opencode") || existsSync(expand("~/.local/bin/opencode"))) {
+          present = true;
+          app.actions.push("npm uninstall -g @opencode/cli 2>/dev/null || true", "rm -f ~/.local/bin/opencode");
+        }
+        break;
+      default:
+        // win32-era kinds (nsis/winget) have no portable removal - skip silently
+        break;
+    }
+
+    if (present || (selected.length && sel.has(e.id))) {
+      items.push({
+        id: e.id,
+        label: e.label,
+        kind: e.kind,
+        present,
+        confirm: (e as { confirm?: boolean }).confirm,
+        app: app.actions.length ? app : { actions: ["(nothing on this machine)"], paths: [] },
+        data,
+      });
     }
   }
   return items;

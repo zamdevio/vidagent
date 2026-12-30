@@ -44,12 +44,15 @@ export const COMMANDS: Record<string, CmdHelp> = {
     usage: "vidagent uninstall [options] [ids]",
     options: [
       ["ids", "Optional comma-separated ids; omit for detected plan"],
-      ["--yes", "Apply the plan instead of printing it"],
+      ["--delete-all", "Also remove user data folders (default: apps only, data kept)"],
+      ["--data <path>", "Extra user data path to consider (repeatable)"],
+      ["--yes", "Skip confirmations"],
       ["-h, --help", "Show this help"],
     ],
     detail: [
       "Presence-detected: only components found on this machine are planned.",
-      "Items marked [asks] need explicit --yes (they affect other apps).",
+      "In a TTY you get a picker: app and data are separate choices per component.",
+      "Default keeps all user data (configs, workspaces). --delete-all removes it too.",
     ],
     related: ["install", "doctor"],
   },

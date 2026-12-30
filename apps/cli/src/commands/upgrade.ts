@@ -2,6 +2,7 @@
 // Feed: GitHub tags API (decision 0003). Integrity: SHA256SUMS (phase 008).
 // Modes: check-only (exit 10 when newer) | apply (download, verify, swap binary).
 import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync } from "node:fs";
+import { section, row, msg, footer, fmt } from "../ui";
 import { join } from "node:path";
 import { VERSION } from "../version";
 
@@ -63,8 +64,8 @@ export async function upgradeCommand(
 ): Promise<void> {
   const t0 = performance.now();
   const local = currentVersion();
-  console.log(`[vidagent] [info] installed version: ${local}`);
-  console.log("[vidagent] [info] checking GitHub for the latest release...");
+  row("ok", "current", local);
+  row("run", "latest", "checking GitHub tags...");
 
   let latest: string | null = null;
   try {
@@ -77,7 +78,7 @@ export async function upgradeCommand(
     console.error("[vidagent] [error] no release tags found");
     process.exit(1);
   }
-  console.log(`[vidagent] [ok] latest release: ${latest}`);
+  row("ok", "latest", latest);
 
   const newer = (() => {
     try {
@@ -91,18 +92,16 @@ export async function upgradeCommand(
 
   if (flags.checkOnly) {
     if (newer) {
-      console.log(`[vidagent] [ok] update available: ${local} -> ${latest}`);
+      row("warn", "update", `${local} -> ${latest}`);
       process.exit(10);
     }
-    console.log("[vidagent] [ok] up to date");
+    row("ok", "status", `up to date (${local})`);
     process.exit(0);
   }
 
   if (!newer && !flags.force) {
-    console.log(`[vidagent] [ok] up to date (${local}) — use --force to reinstall`);
-    console.log(
-      `[vidagent] info · upgrade · ok · ${Math.round(performance.now() - t0)}ms`
-    );
+    row("ok", "status", `up to date (${local}) — --force reinstalls`);
+    footer(["done"], performance.now() - t0);
     return;
   }
 
@@ -125,7 +124,7 @@ export async function upgradeCommand(
   }
   const asset = assetName(triple);
   const url = `https://github.com/${REPO}/releases/download/v${latest}/${asset}`;
-  console.log(`[vidagent] [info] downloading ${asset}...`);
+  row("run", "fetch", asset);
 
   const tmpDir = `/tmp/vidagent-upgrade-${Date.now()}`;
   const archivePath = join(tmpDir, asset);
@@ -146,16 +145,16 @@ export async function upgradeCommand(
       if (want) {
         const got = new Bun.CryptoHasher("sha256").update(await Bun.file(archivePath).arrayBuffer()).digest("hex");
         if (got !== want) {
-          console.error(`[vidagent] [error] sha256 mismatch: want ${want}, got ${got}`);
+          row("fail", "verify", `sha256 mismatch: want ${want.slice(0,12)}… got ${got.slice(0,12)}…`);
           process.exit(1);
         }
-        console.log("[vidagent] [ok] sha256 verified");
+        row("ok", "verify", "sha256");
       }
     } else {
-      console.log("[vidagent] [warn] no SHA256SUMS for this release - skipping verification");
+      row("warn", "verify", "no SHA256SUMS for this release - skipped");
     }
   } catch {
-    console.log("[vidagent] [warn] could not fetch SHA256SUMS - skipping verification");
+    row("warn", "verify", "could not fetch SHA256SUMS - skipped");
   }
 
   // extract + locate the new binary
@@ -172,7 +171,7 @@ export async function upgradeCommand(
   ];
   const newBin = candidates.find((p) => existsSync(p));
   if (!newBin) {
-    console.error(`[vidagent] [error] binary not found in archive (looked: ${candidates.join(", ")})`);
+    row("fail", "extract", `binary not found (looked: ${candidates.join(", ")})`);
     process.exit(1);
   }
 
@@ -194,9 +193,6 @@ export async function upgradeCommand(
   writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
   await Bun.$`rm -rf ${tmpDir}`.quiet();
 
-  console.log(`[vidagent] [ok] upgraded: ${local} -> ${latest}`);
-  console.log(
-    `[vidagent] info · upgrade · ok · ${Math.round(performance.now() - t0)}ms`
-  );
-  console.log("[vidagent] [info] re-run 'vidagent version' to confirm.");
+  row("ok", "swap", `${local} -> ${latest}`);
+  footer([`${local} -> ${latest}`, fmt.dim("re-run 'vidagent version' to confirm")], performance.now() - t0);
 }

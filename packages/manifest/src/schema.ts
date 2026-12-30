@@ -66,6 +66,7 @@ export const AppItem = z.object({
   match: z.string().optional(),
   procMatch: z.string().optional(),
   dir: z.string().optional(),
+  dataPaths: z.array(z.string()).optional(), // user data - only removed when explicitly chosen
   confirm: z.boolean().optional(),
 });
 
@@ -87,9 +88,10 @@ export const ManifestSchema = z
     _meta: z
       .object({
         canonical: z.boolean(),
-        psd1Mirror: z.string(),
-        note: z.string(),
+        psd1Mirror: z.string().optional(), // retired with the win32 edition
+        note: z.string().optional(),
         platforms: PlatformGates,
+        lanes: z.record(z.string(), z.string()).optional(),
       })
       .optional(),
   })

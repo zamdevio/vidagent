@@ -2,9 +2,14 @@
   "name": "@vidagent/cli",
   "version": "1.0.3",
   "type": "module",
-  "bin": { "vidagent": "./src/index.ts" },
+  "bin": {
+    "vidagent": "./src/index.ts"
+  },
   "scripts": {
     "start": "bun run src/index.ts",
     "build": "bun build ./src/index.ts --compile --outfile vidagent"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.1"
   }
 }

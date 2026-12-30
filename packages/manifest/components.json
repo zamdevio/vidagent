@@ -169,7 +169,11 @@
       "label": "OpenCode CLI (V2 + old V1 leftovers)",
       "id": "occli",
       "checkCmd": "opencode",
-      "kind": "occli"
+      "kind": "occli",
+      "dataPaths": [
+        "~/.config/opencode",
+        "~/.local/share/opencode"
+      ]
     },
     {
       "id": "ocdesk",
@@ -185,14 +189,21 @@
       "pkg": "cuthol",
       "id": "cuthol",
       "checkCmd": "cuthol",
-      "kind": "npm-uninstall"
+      "kind": "npm-uninstall",
+      "dataPaths": [
+        "~/.config/cuthol",
+        "~/.cache/cuthol"
+      ]
     },
     {
       "label": "agentcut",
       "pkg": "agentcut",
       "id": "agentcut",
       "checkCmd": "agentcut",
-      "kind": "npm-uninstall"
+      "kind": "npm-uninstall",
+      "dataPaths": [
+        "~/Agentcut"
+      ]
     },
     {
       "label": "Kinocut (uv cache)",
@@ -257,7 +268,11 @@
       "label": "ocproxy (local proxy hub)",
       "id": "ocproxy",
       "checkCmd": "ocproxy",
-      "kind": "ocproxy"
+      "kind": "ocproxy",
+      "dataPaths": [
+        "~/.config/ocproxy",
+        "~/.local/share/ocproxy"
+      ]
     },
     {
       "label": "Claude Code CLI driver (agentcut Studio chat)",
@@ -293,8 +308,7 @@
   ],
   "_meta": {
     "canonical": true,
-    "psd1Mirror": "platforms/win32/config/components.psd1",
-    "note": "Cross-platform manifest contract. The win32 PowerShell edition reads the psd1 mirror; the Bun engine reads this JSON. Keep both in sync until the PS edition is retired (phase 007 stage 4).",
+    "note": "Cross-platform manifest contract. Single source (JSON); consumed by apps/cli and apps/web via packages/core.",
     "platforms": {
       "win32": [
         "winget",
