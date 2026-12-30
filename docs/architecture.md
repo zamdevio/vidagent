@@ -53,19 +53,14 @@ vidagent/                                 # canonical: ~/Tools/vidagent (WSL)
 ├── packages/manifest/                    # cross-platform manifest contract
 │   ├── components.json                   # canonical (converted from psd1)
 │   └── README.md                         # contract rules + stage-1 checklist
-├── platforms/
-│   └── win32/                            # PowerShell edition, self-contained bundle
-│       ├── setup.bat · launcher.bat · uninstall.bat
-│       ├── core/ · apps/ · scripts/ · config/
-│       └── ...                           # win32-only kinds (winget/nsis/registry)
 ├── maintainer/                           # phases / shipped / agents / systems / decisions
 ├── docs/                                 # user docs
 └── .github/workflows/                    # ci.yml (parse guard) + release.yml (v* tags)
 ```
 
 Edition model:
-- **win32** — `platforms/win32`: PowerShell engine, WinForms GUI, winget/registry kinds
-- **portable** — Bun CLI + dashboard: phase 007, gains `install/uninstall/upgrade` in stage 2
+- **portable** — the Bun CLI is the only edition (the PowerShell edition was retired
+  when the CLI reached engine parity; its scars live in `maintainer/systems/windows-quirks.md`)
 
 ## Design decisions (and the bugs that caused them)
 

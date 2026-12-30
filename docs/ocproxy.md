@@ -48,11 +48,15 @@ including Claude Code or Codex, which normally can't touch the free lane.
 
 Mint a client token, then point the client at ocproxy:
 
-```powershell
-ocproxy token add claude <secret> --upstream go --protocol anthropic
-ocproxy token add codex  <secret> --upstream go --protocol openai
+```bash
+vidagent wire claude   # mints claude-studio token + writes ANTHROPIC_* env
+vidagent wire codex    # mints codex-studio token + appends the ocproxy provider to ~/.codex/config.toml
+# manual equivalent: ocproxy token add <name> --providers <upstream> --json
 # client base URL: http://127.0.0.1:7410/v1  (API key = the client token secret)
 ```
+
+ocproxy translates protocols end-to-end, so any driver works with any upstream —
+no `--protocol` flag needed anymore.
 
 vidagent's MCP servers stay wired to **OpenCode** regardless — but you can register the
 same MCP config in Claude Code / Codex (`~/.claude.json` / `~/.codex/config.toml`) if you
@@ -81,8 +85,8 @@ the agentcut **MCP** instead (talk in OpenCode, watch the Studio timeline). To g
 **"Claude Code CLI driver"** in setup. It:
 
 1. installs the Claude Code CLI (free install — vidagent never touches Anthropic billing)
-2. mints an ocproxy client token: `ocproxy token add claude-studio <secret> --upstream go --protocol anthropic`
-3. sets user env vars `ANTHROPIC_BASE_URL=http://127.0.0.1:<port>` + `ANTHROPIC_AUTH_TOKEN=<secret>`
+2. mints an ocproxy client token: `ocproxy token add claude-studio --providers go --json`
+3. writes the driver env into the managed store and activates it cross-shell
 
 Restart terminals → agentcut Studio detects `claude` → its chat drives edits **through
 your OpenCode free lane via ocproxy**. Requires the `go` upstream (free-lane key from
