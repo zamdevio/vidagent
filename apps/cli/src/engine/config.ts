@@ -32,6 +32,83 @@ export interface OcProxyWire {
 export const OPENCODE_CONFIG_DIR = () => join(homedir(), ".config", "opencode");
 export const OPENCODE_CONFIG_PATH = () => join(OPENCODE_CONFIG_DIR(), "opencode.json");
 
+// ── vidagent's OWN managed namespace (never the user's app configs) ─────────
+// Platform-aware (ocproxy parity): XDG on linux, Library on mac, APPDATA on win32.
+export function MANAGED_DIR(): string {
+  switch (process.platform) {
+    case "darwin":
+      return join(homedir(), "Library", "Application Support", "vidagent");
+    case "win32":
+      return join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "vidagent");
+    default:
+      return process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config", "vidagent");
+  }
+}
+
+// migrate a legacy ~/.config/vidagent install to the platform dir (one-time)
+export function migrateManagedDir(): void {
+  const legacy = join(homedir(), ".config", "vidagent");
+  const target = MANAGED_DIR();
+  if (process.platform === "linux" || !existsSync(legacy) || target === legacy) return;
+  if (existsSync(target)) return; // already migrated / populated
+  const mkdir = Bun.spawnSync(["mkdir", "-p", target]);
+  if (mkdir.exitCode !== 0) return;
+  for (const name of ["config.json", "env.sh", "env.fish"]) {
+    const from = join(legacy, name);
+    if (existsSync(from)) Bun.spawnSync(["cp", from, join(target, name)]);
+  }
+  for (const d of ["backups"]) {
+    const from = join(legacy, d);
+    if (existsSync(from)) Bun.spawnSync(["cp", "-r", from, join(target, d)]);
+  }
+  // legacy dir renamed (not deleted) so nothing is lost silently
+  try {
+    Bun.spawnSync(["mv", legacy, `${legacy}.migrated`]);
+  } catch {}
+}
+
+// the shell whose rc/profile we manage activation hints for
+export function userShell(): string {
+  if (process.platform === "win32") return process.env.SHELL ?? "powershell";
+  return process.env.SHELL ?? "sh";
+}
+export const MANAGED_CONFIG = () => join(MANAGED_DIR(), "config.json");
+export const BACKUPS_DIR = () => join(MANAGED_DIR(), "backups");
+
+export interface ManagedConfig {
+  version?: string;
+  lane?: string;
+  drivers?: { claude?: { tokenName?: string }; codex?: { tokenName?: string } };
+  managedEnv?: Record<string, string>;
+  [k: string]: unknown;
+}
+
+export function readManaged(): ManagedConfig {
+  try {
+    return JSON.parse(readFileSync(MANAGED_CONFIG(), "utf8")) as ManagedConfig;
+  } catch {
+    return {};
+  }
+}
+
+export function writeManaged(cfg: ManagedConfig): void {
+  mkdirSync(MANAGED_DIR(), { recursive: true });
+  writeFileSync(MANAGED_CONFIG(), JSON.stringify(cfg, null, 2) + "\n");
+}
+
+export function setManagedEnv(env: Record<string, string>): void {
+  const cfg = readManaged();
+  cfg.managedEnv = { ...(cfg.managedEnv ?? {}), ...env };
+  writeManaged(cfg);
+}
+
+export function unsetManagedEnv(keys: string[]): void {
+  const cfg = readManaged();
+  for (const k of keys) delete cfg.managedEnv?.[k];
+  writeManaged(cfg);
+}
+
+// ── safe writes to USER app configs: backup -> write -> validate -> rollback ──
 const V2_SERVER_IDS = ["cuthol", "agentcut", "kinocut", "yabbe"] as const;
 
 export function readConfig(path = OPENCODE_CONFIG_PATH()): OpenCodeConfig {
@@ -53,6 +130,42 @@ export function writeConfig(cfg: OpenCodeConfig, path = OPENCODE_CONFIG_PATH()):
   mkdirSync(dirname(path), { recursive: true });
   cfg.$schema = cfg.$schema ?? "https://opencode.ai/config.json";
   writeFileSync(path, JSON.stringify(cfg, null, 2) + "\n");
+}
+
+/**
+ * Safe write for USER app configs (opencode): timestamped backup -> write ->
+ * JSON-validate -> auto-rollback on failure. Never corrupts user originals.
+ * Only for JSON configs (opencode); ocproxy is CLI-managed, codex is TOML-marked.
+ */
+export function writeUserConfigSafely(
+  cfg: OpenCodeConfig,
+  path = OPENCODE_CONFIG_PATH()
+): { ok: boolean; backup?: string; rolledBack?: boolean } {
+  const existed = existsSync(path);
+  const backupPath = existed
+    ? join(BACKUPS_DIR(), `${path.split("/").pop()}.${new Date().toISOString().replace(/[:.]/g, "-")}`)
+    : undefined;
+  let previous: string | null = null;
+  if (existed) {
+    previous = readFileSync(path, "utf8");
+    mkdirSync(BACKUPS_DIR(), { recursive: true });
+    writeFileSync(backupPath!, previous);
+  }
+  try {
+    cfg.$schema = cfg.$schema ?? "https://opencode.ai/config.json";
+    const out = JSON.stringify(cfg, null, 2) + "\n";
+    // validate our own output BEFORE touching the user's file
+    JSON.parse(out);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, out);
+    return { ok: true, backup: backupPath };
+  } catch (e) {
+    if (previous !== null) {
+      writeFileSync(path, previous); // rollback
+      return { ok: false, rolledBack: true };
+    }
+    throw e;
+  }
 }
 
 // cuthol must spawn via node + absolute path (cmd shims are unreliable on win32)
@@ -123,6 +236,119 @@ export function setProvider(cfg: OpenCodeConfig, baseURL: string, apiKey?: strin
   cfg.provider.openai = { ...(cfg.provider.openai ?? {}), baseURL };
   if (apiKey) cfg.provider.openai.apiKey = apiKey;
   return cfg;
+}
+
+export async function probeProvider(url: string, key?: string): Promise<boolean> {
+  try {
+    const r = await fetch(url.replace(/\/$/, "") + "/models", {
+      headers: key ? { Authorization: `Bearer ${key}` } : undefined,
+      signal: AbortSignal.timeout(8000),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+// ── cross-shell env activation (sh/bash/zsh · fish · win32 setx · macOS) ─────
+// Canonical store = managedEnv in config.json; env.sh/env.fish are GENERATED.
+// macOS note: shells get env.sh sourced; GUI-launched apps need launchctl setenv
+// (printed as a hint, not auto-run).
+
+export function envShPath(): string {
+  return join(MANAGED_DIR(), "env.sh");
+}
+export function envFishPath(): string {
+  return join(MANAGED_DIR(), "env.fish");
+}
+
+function shBody(env: Record<string, string>): string {
+  return [
+    "# generated by vidagent — driver env (do not edit; managed in config.json)",
+    ...Object.entries(env).map(([k, v]) => `export ${k}=${JSON.stringify(v)}`),
+    "",
+  ].join("\n");
+}
+
+function fishBody(env: Record<string, string>): string {
+  return [
+    "# generated by vidagent — driver env (do not edit; managed in config.json)",
+    ...Object.entries(env).map(([k, v]) => `set -gx ${k} ${JSON.stringify(v)}`),
+    "",
+  ].join("\n");
+}
+
+/** write env.sh + env.fish from managedEnv; win32 additionally uses setx (persistent). */
+export function activateShellEnv(
+  env: Record<string, string>,
+  opts: { win32Setx?: boolean } = {}
+): { sh: string; fish: string | null; setxCount: number; rcUpdated: string | null; hints: string[] } {
+  mkdirSync(MANAGED_DIR(), { recursive: true });
+  writeFileSync(envShPath(), shBody(env));
+
+  let setxCount = 0;
+  const hints: string[] = [];
+  let fish: string | null = null;
+  let rcUpdated: string | null = null;
+
+  if (process.platform === "win32") {
+    if (opts.win32Setx) {
+      for (const [k, v] of Object.entries(env)) {
+        try {
+          const p = Bun.spawnSync(["setx", k, v], { stdout: "pipe", stderr: "pipe" });
+          if (p.exitCode === 0) setxCount++;
+        } catch {}
+      }
+      hints.push("open a NEW terminal - setx made the vars persistent");
+    } else {
+      hints.push("win32 persistent env needs --yes (setx)");
+    }
+  } else {
+    // POSIX: env.sh covers sh/bash/zsh via the rc source line; fish gets its own
+    // file only when fish is actually present/respected
+    const shell = userShell();
+    const hasFishRc = existsSync(join(homedir(), ".config", "fish", "config.fish"));
+    if (shell.includes("fish") || hasFishRc) {
+      writeFileSync(envFishPath(), fishBody(env));
+      fish = envFishPath();
+      ensureFishSource();
+      hints.push("fish: env.fish sourced from config.fish");
+    }
+    rcUpdated = ensureRcSource();
+    if (rcUpdated) hints.push(`${shell}: sourced from ${rcUpdated}`);
+    else hints.push(`${shell}: env.sh already sourced`);
+  }
+
+  return { sh: envShPath(), fish, setxCount, rcUpdated, hints };
+}
+
+const RC_MARK = "# >>> vidagent driver env >>>";
+const RC_MARK_END = "# <<< vidagent driver env <<<";
+
+function ensureRcSource(): string | null {
+  const sourceLine = `. "${envShPath()}"`;
+  const candidates = ["~/.bashrc", "~/.zshrc", "~/.profile", "~/.shrc"];
+  for (const rc of candidates) {
+    const rcPath = rc.replace("~", homedir());
+    if (!existsSync(rcPath)) continue;
+    const content = readFileSync(rcPath, "utf8");
+    if (content.includes(RC_MARK) || content.includes(envShPath())) continue;
+    writeFileSync(rcPath, `${content.trimEnd()}\n\n${RC_MARK}\n${sourceLine}\n${RC_MARK_END}\n`);
+    return rcPath;
+  }
+  return null;
+}
+
+/** fish: source env.fish from ~/.config/fish/config.fish (idempotent, marker). */
+export function ensureFishSource(): string | null {
+  const fishConfig = join(homedir(), ".config", "fish", "config.fish");
+  const sourceLine = `source "${envFishPath()}"`;
+  const mark = "# vidagent driver env";
+  if (!existsSync(fishConfig)) return null;
+  const content = readFileSync(fishConfig, "utf8");
+  if (content.includes(mark) || content.includes(envFishPath())) return null;
+  writeFileSync(fishConfig, `${content.trimEnd()}\n\n${mark}\n${sourceLine}\n`);
+  return fishConfig;
 }
 
 export async function probeProvider(url: string, key?: string): Promise<boolean> {

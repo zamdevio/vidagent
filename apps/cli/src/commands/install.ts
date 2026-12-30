@@ -5,7 +5,7 @@ import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildInstallPlan, type Platform } from "../engine/plan";
 import { probeComponent } from "../engine/health";
 import { runAction, lastMeaningful } from "../engine/runner";
-import { readConfig, writeConfig, wireMcpServers, mcpSpecsFor } from "../engine/config";
+import { readConfig, writeUserConfigSafely, wireMcpServers, mcpSpecsFor } from "../engine/config";
 import { detectPM, isLockError, lockHint } from "../engine/pm";
 import { diagnose } from "../engine/docker";
 import { pickLane, presetComponents } from "./lane";
@@ -151,8 +151,9 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   if (mcpSpecs.length) {
     const cfg = readConfig();
     wireMcpServers(cfg, mcpSpecs);
-    writeConfig(cfg);
+    const w = writeUserConfigSafely(cfg);
     row("ok", "mcp", `${mcpSpecs.map((s) => s.id).join(", ")} wired into OpenCode config`);
+    if (w.backup) msg.info(`backup of your previous config: ${w.backup}`);
     msg.info("start/restart OpenCode - the MCP tools appear in its roster");
   }
 

@@ -48,7 +48,7 @@ as the platform-gate boundary:
    helpers stay PS, invoked by the CLI where needed)
 6. **Stage 5:** install scripts per platform (`install.ps1` exists, add `install.sh`) +
    release binaries via `bun build --compile` (ocproxy pattern) —
-   **expanded into phase 008-distribution-pipeline.md (npm `vidagent`, 5-target
+   **expanded into phase distribution.md (npm `vidagent`, 5-target
    artifacts, SHA256SUMS, install.sh/ps1, CLI-native upgrade)**
 
 ## Risks

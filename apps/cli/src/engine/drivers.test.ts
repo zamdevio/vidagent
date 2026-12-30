@@ -25,7 +25,7 @@ describe("driver wiring (lane B)", () => {
       expect(p.files[0].existed).toBe(false);
       expect(p.notes.join(" ")).toContain("wrote");
     } else {
-      expect(p.notes.join(" ")).toContain("NOT overwriting");
+      expect(p.notes.join(" ")).toContain("nothing to change");
     }
     expect(p.env.OCPROXY_API_KEY).toBe("sec");
   });

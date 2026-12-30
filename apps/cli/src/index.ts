@@ -4,16 +4,18 @@
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { installCommand } from "./commands/install";
+import { migrateManagedDir } from "./engine/config";
 import { uninstallCommand } from "./commands/uninstall";
 import { upgradeCommand } from "./commands/upgrade";
 import { doctorCommand } from "./commands/doctor";
 import { wireCommand } from "./commands/wire";
+import { configCommand } from "./commands/config";
 import { helpIndex, helpFor } from "./help";
 import { VERSION } from "./version";
 import { banner, fmt, uiError } from "./ui";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const [, , cmd = "help", ...args] = process.argv;
+const [, , cmd, ...args] = process.argv;
 
 const ABOUT = `vidagent ${VERSION} — free local video editing with AI agents.
 
@@ -53,7 +55,15 @@ function parseFlags(argv: string[]) {
 
 const wantsHelp = args.includes("-h") || args.includes("--help");
 
+// bare invocation: description + commands (not just a version line)
+if (!cmd) {
+  console.log(ABOUT);
+  console.log("\n" + helpIndex());
+  process.exit(0);
+}
+
 try {
+  migrateManagedDir();
   // global help routing: help|-h|--help anywhere before a known command
   if (cmd === "help" || cmd === "--help" || cmd === "-h") {
     const topic = args[0] && !args[0].startsWith("-") ? args[0] : null;
@@ -106,6 +116,9 @@ try {
       break;
     case "wire":
       await wireCommand(args);
+      break;
+    case "config":
+      await configCommand(args);
       break;
     case "upgrade": {
       const f = parseFlags(args);

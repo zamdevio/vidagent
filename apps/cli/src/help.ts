@@ -108,6 +108,23 @@ export const COMMANDS: Record<string, CmdHelp> = {
     ],
     related: ["doctor"],
   },
+  config: {
+    name: "config",
+    summary: "Manage vidagent config and cross-shell driver env",
+    usage: "vidagent config [env] [set|unset|apply|list]",
+    options: [
+      ["env list", "Show managed env vars (masked secrets)"],
+      ["env set KEY=VALUE ...", "Set managed env vars + activate across shells"],
+      ["env unset KEY ...", "Remove managed env vars + re-activate"],
+      ["env apply", "Re-generate env.sh / env.fish (re-activate)"],
+    ],
+    detail: [
+      "Canonical store: ~/.config/vidagent/config.json (managedEnv).",
+      "Activation generates env.sh (sh/bash/zsh) and env.fish (fish); win32 uses setx.",
+      "User configs (opencode, codex, ocproxy) are never modified by this command.",
+    ],
+    related: ["wire", "doctor"],
+  },
   version: {
     name: "version",
     summary: "Print the version",
@@ -126,7 +143,7 @@ export const COMMANDS: Record<string, CmdHelp> = {
     usage: "vidagent help [command]",
     options: [],
     detail: ["Aliases: i = install, uni = uninstall, up = upgrade, ver = version"],
-    related: ["install", "wire", "uninstall", "doctor", "upgrade"],
+    related: ["install", "wire", "config", "uninstall", "doctor", "upgrade"],
   },
 };
 

@@ -24,4 +24,4 @@
   component or editing the env var
 - **Upcoming:** ocproxy will translate client formats natively (anthropic↔openai), so the
   `--protocol` flag becomes unnecessary — our token add already feature-detects and treats
-  protocol as optional. See phases/002-ocproxy-format-translation.md
+  protocol as optional. See phases/ocproxy-translation.md

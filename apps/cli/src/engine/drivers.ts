@@ -2,6 +2,7 @@
 // Parity target: platforms/win32 setup.ps1 'claudedriver'/'codexdriver' branches.
 // Both drivers point at ocproxy (lane B); ocproxy's translation routes them to any lane.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
@@ -53,27 +54,44 @@ export function codexToml(port: number): string {
   ].join("\n");
 }
 
+export const CODEX_MARK_BEGIN = "# >>> vidagent ocproxy provider >>>";
+export const CODEX_MARK_END = "# <<< vidagent ocproxy provider <<<";
+
+export function codexBlock(port: number): string {
+  return [
+    CODEX_MARK_BEGIN,
+    'model_provider = "ocproxy"',
+    "",
+    "[model_providers.ocproxy]",
+    'name = "ocproxy"',
+    `base_url = "http://127.0.0.1:${port}/v1"`,
+    'env_key = "OCPROXY_API_KEY"',
+    CODEX_MARK_END,
+    "",
+  ].join("\n");
+}
+
+/** codex driver plan: create the file if absent; if present, APPEND our marked
+ * block only when it isn't already there (idempotent, preserves user content). */
 export function codexDriverPlan(port: number, secret: string): DriverEnv {
   const path = codexConfigPath();
   const existed = existsSync(path);
   const files: DriverEnv["files"] = [];
   if (!existed) {
-    // NEVER clobber an existing codex config - print manual snippet instead
     files.push({ path, content: codexToml(port), existed: false });
+  } else {
+    const content = readFileSync(path, "utf8");
+    if (!content.includes("model_providers.ocproxy")) {
+      files.push({ path, content: `${content.trimEnd()}\n\n${codexBlock(port)}`, existed: true });
+    }
   }
   return {
     tokenName: "codex-studio",
     env: { OCPROXY_API_KEY: secret },
     files,
-    notes: existed
-      ? [
-          `existing ${path} found - NOT overwriting. Add manually:`,
-          '  model_provider = "ocproxy"',
-          "  [model_providers.ocproxy]",
-          `  base_url = "http://127.0.0.1:${port}/v1"`,
-          '  env_key = "OCPROXY_API_KEY"',
-        ]
-      : [`wrote ${path} (openai wire -> ocproxy -> your lane)`],
+    notes: files.length
+      ? [files[0].existed ? `appended ocproxy provider block to ${path} (marked, idempotent)` : `wrote ${path} (openai wire -> ocproxy -> your lane)`]
+      : [`${path} already has the ocproxy provider - nothing to change`],
   };
 }
 
