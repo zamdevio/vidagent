@@ -138,17 +138,28 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
         break;
       }
       if (step.kind === "docker" && action.type === "docker-run") {
-        // pull first (cleaner errors), run, and on auth failure offer in-flow login + retry
-        const image = action.pkg!;
+        const comp = manifest.optional.find((c) => c.id === step.id) as
+          { image?: string; port?: string; sourceRepo?: string; localTag?: string } | undefined;
+        const image = comp?.image ?? action.pkg!;
         const runArgs: string[] = [];
-        const name = (manifest.optional.find((c) => c.id === step.id) as { port?: string } | undefined)?.port;
-        const dr = await dockerPullAndRun(image, name ? ["-p", name, "-v", "yabbe-data:/data"] : []);
+        if (comp?.port) runArgs.push("-p", comp.port);
+        runArgs.push("-v", "yabbe-data:/data");
+        const dr = await dockerPullAndRun(image, runArgs);
         r = { ok: dr.ok, output: dr.output };
-        if (!r.ok && dr.diagnosis?.loginable) {
-          const res = await handleDockerFailure(dr.output, { autoYes });
-          if (res.retried) {
-            const retry = await dockerPullAndRun(image, name ? ["-p", name, "-v", "yabbe-data:/data"] : []);
-            r = { ok: retry.ok, output: retry.output };
+        // registry image unavailable/private -> offer a local build from source
+        if (!r.ok && dr.diagnosis && !dr.diagnosis.daemon && comp?.sourceRepo && comp?.localTag) {
+          const tag = comp.localTag;
+          msg.warn("registry image unavailable - offer: build locally from source");
+          const go = flags.yes || (isTTY() ? await (await import("../ui")).askConfirm(`Build ${tag} from ${comp.sourceRepo}? (can take minutes)`) : false);
+          if (go) {
+            const { buildFromSource } = await import("../engine/docker");
+            const b = await buildFromSource(comp.sourceRepo, tag);
+            if (b.ok) {
+              const run2 = await (await import("../engine/docker")).dockerRun(tag, runArgs);
+              r = { ok: run2.ok, output: run2.output };
+            } else {
+              lastOut = b.output;
+            }
           }
         }
         if (!r.ok) diagnose(r.output);

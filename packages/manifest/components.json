@@ -145,7 +145,10 @@
         }
       },
       "dockerWinget": "Docker.DockerDesktop",
-      "volume": "yabbe-data"
+      "volume": "yabbe-data",
+      "sourceRepo": "https://github.com/natyavidhan/yabbe",
+      "localTag": "yabbe:local",
+      "note": "the ghcr image is private/unpublished - install falls back to building from source"
     },
     {
       "label": "OpenCode Desktop app (GUI)",

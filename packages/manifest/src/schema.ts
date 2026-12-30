@@ -45,6 +45,9 @@ export const OptionalComponent = BaseComponent.extend({
   volume: z.string().optional(),
   dockerWinget: z.string().optional(),
   url: z.string().optional(),
+  sourceRepo: z.string().optional(),
+  localTag: z.string().optional(),
+  note: z.string().optional(),
   default: z.boolean().optional(),
   recommend: z.string().optional(), // lane hint: "default" | "alternative"
 });

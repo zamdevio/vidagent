@@ -3,7 +3,9 @@
 // input, arrow keys), and safe cleanup. Login state is per docker context: WSL has
 // its own ~/.docker/config.json, separate from Windows Docker Desktop logins.
 import { row, msg, askConfirm, isTTY, fmt } from "../ui";
+import { existsSync } from "node:fs";
 import * as clack from "@clack/prompts";
+import { join } from "node:path";
 
 export interface DockerDiagnosis {
   daemon: boolean;
