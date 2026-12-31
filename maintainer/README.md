@@ -10,6 +10,7 @@ see where the project is going and why it is shaped the way it is.
 | `agents/` | Deep notes on each agent in the stack (versions seen, quirks, wiring) | one file per agent |
 | `systems/` | The systems this repo manages: manifest contract, upgrade flow, CI, Windows quirks | one file per system |
 | `decisions/` | ADR-style decision records | `NNNN-kebab-name.md` — context, decision, consequences |
+| `HANDOFF.md` | Current bridge doc for the next agent/session | refresh each handoff; prompts stay copy-paste ready |
 
 Rules of thumb:
 - A phase file is a **plan**, not a diary. Status: `planned` / `in-progress` / `shipped` / `parked`.

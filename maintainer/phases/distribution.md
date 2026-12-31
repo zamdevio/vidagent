@@ -51,7 +51,9 @@ vidagent upgrade --apply   # or: npm install -g vidagent@latest
 - [x] CI runs green end-to-end (verify → github-release → publish-npm) — run `52981116960` attempt 2
 - [x] `install.sh` on fresh Linux/WSL (temp bin dir, SHA256 verified)
 - [x] `install.ps1` on real Windows via PowerShell (SHA256 verified, install --lane a, doctor, new, TTS)
-- [ ] `vidagent upgrade --apply` moves to the next release (needs a newer tag)
+- [ ] `vidagent upgrade --apply` moves to the next release (needs a newer tag) —
+      must also re-sync owned skills + TTS extension, see
+      [feedback-loop-upgrade.md](feedback-loop-upgrade.md)
 - [x] npm package published `vidagent@1.0.4` with trusted publishing + provenance
 - [x] npm tarball install smoke (see v1.0.4 shipped record)
 

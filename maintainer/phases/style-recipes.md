@@ -71,6 +71,10 @@ Reference styles decoded from real shorts (rating = fit for this stack):
    **Shipped in `v1.0.4`** — vendored pre-release so the recipes
    and `vidagent new` work out of the box
 5. README "what it makes" section with thumbnails per style
+6. Package the cinematic-photo + kinetic-headline short look as a `vidagent new
+   --style cinematic-short` template, with bundled fonts and an automated
+   OCR/layout QA gate — full decoded formula and evidence in
+   [non-technical-friction.md](non-technical-friction.md) (P0 #1, P1 #4)
 
 ## Non-goals
 

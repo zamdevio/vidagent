@@ -1,5 +1,11 @@
 # System: versioning + self-upgrade + release ritual
 
+> **Historical win32 flow below.** Current releases use the Bun CLI
+> (`apps/cli/src/commands/upgrade.ts`): GitHub tags API → SHA256SUMS → atomic
+> binary swap. `vidagent upgrade --apply` does not yet re-sync installed skills
+> or the TTS extension; the fix and field-feedback loop are planned in
+> [../phases/feedback-loop-upgrade.md](../phases/feedback-loop-upgrade.md).
+
 ## Version markers
 - `VERSION` file (repo root) = the version of an **installed copy**; setup/upgrade write it
 - Git tags `vX.Y.Z` = released versions; GitHub tags API is the upgrade feed
