@@ -8,7 +8,7 @@ $ProgressPreference = "SilentlyContinue"  # Invoke-WebRequest progress is slow i
 $Repo = "zamdevio/vidagent"
 $Version = if ($env:VIDAGENT_VERSION) { $env:VIDAGENT_VERSION } else { "" }
 $BinDir = if ($env:VIDAGENT_BIN_DIR) { $env:VIDAGENT_BIN_DIR } else {
-  join $env:LOCALAPPDATA "vidagent"
+  Join-Path $env:LOCALAPPDATA "vidagent"
 }
 
 function Stop-Install($msg) {
@@ -85,8 +85,9 @@ try {
 # ── install ──
 $ExtractDir = Join-Path $TmpDir "x"
 Expand-Archive $ArchivePath $ExtractDir -Force
+$ExeInArchive = "vidagent-windows-x64.exe"
 $ExeName = "vidagent.exe"
-$NewBin = Join-Path $ExtractDir $ExeName
+$NewBin = Join-Path $ExtractDir $ExeInArchive
 if (-not (Test-Path $NewBin)) { Stop-Install "Binary not found in archive." }
 
 if (-not (Test-Path $BinDir)) { New-Item -ItemType Directory -Force -Path $BinDir | Out-Null }

@@ -95,7 +95,7 @@ fi
 # ── resolve version ──
 if [[ -z "$VERSION" ]]; then
   echo "Fetching latest release..."
-  VERSION="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | grep -oP '"tag_name":\s*"v\K[^"]+' || true)"
+  VERSION="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\([^"]*\)".*/\1/p' | head -n 1 || true)"
   [[ -n "$VERSION" ]] || die "Could not determine the latest version. Set --version to pin one."
 fi
 echo "Installing vidagent ${VERSION} (${TARGET})"
@@ -126,7 +126,11 @@ cp "$TMP_DIR/vidagent-${TARGET}" "$BIN_DIR/vidagent"
 chmod +x "$BIN_DIR/vidagent"
 
 # ── PATH management ──
-if ! echo "$PATH" | grep -q "$BIN_DIR"; then
+case ":$PATH:" in
+  *":$BIN_DIR:"*) PATH_NEEDS_UPDATE=0 ;;
+  *) PATH_NEEDS_UPDATE=1 ;;
+esac
+if [[ "$PATH_NEEDS_UPDATE" == "1" ]]; then
   case "$SHELL" in
     */zsh) PROFILE="$HOME/.zshrc" ;;
     */fish) echo "fish: add 'set -gx PATH $BIN_DIR \$PATH' to your config.fish" ;;

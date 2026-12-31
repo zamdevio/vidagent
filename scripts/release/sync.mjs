@@ -17,6 +17,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PACKAGE_PATHS = [
   'package.json',
   'apps/cli/package.json',
+  'packages/core/package.json',
 ];
 
 function readJson(rel) {
@@ -58,10 +59,14 @@ else if (mode === '--sync') {
   const rootPkg = readJson('package.json');
   sync(rootPkg.version);
 } else {
-  // sync root from cli
+  // sync workspace manifests from apps/cli (source of truth)
   const cli = readJson('apps/cli/package.json');
-  const rootPkg = readJson('package.json');
-  rootPkg.version = cli.version;
-  writeFileSync(path.join(root, 'package.json'), JSON.stringify(rootPkg, null, 2) + '\n');
-  console.log(`root package.json synced to ${cli.version}`);
+  for (const rel of PACKAGE_PATHS) {
+    if (rel === 'apps/cli/package.json') continue;
+    const p = path.join(root, rel);
+    const pkg = JSON.parse(readFileSync(p, 'utf8'));
+    pkg.version = cli.version;
+    writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n');
+  }
+  console.log(`workspace manifests synced to ${cli.version}`);
 }

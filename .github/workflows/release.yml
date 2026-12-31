@@ -43,8 +43,7 @@ jobs:
           VER="${GITHUB_REF_NAME#v}"
           bun build apps/cli/src/index.ts --target bun --outfile /tmp/vidagent-check \
             --define "__VIDAGENT_VERSION__:\"$VER\""
-          bun /tmp/vidagent-check version
-          test "$(bun /tmp/vidagent-check version)" = "$(bun run --cwd apps/cli version 2>/dev/null || echo $VER)"
+          test "$(bun /tmp/vidagent-check version)" = "vidagent $VER"
       - name: Pack npm tarball
         working-directory: apps/cli
         run: |
@@ -57,8 +56,8 @@ jobs:
           set -euo pipefail
           TARBALL="$(find release-artifacts -name '*.tgz' -type f | sed -n '1p')"
           test -n "$TARBALL"
-          if ! tar -tzf "$TARBALL" | grep -F 'package/src/index.ts' >/dev/null; then
-            echo "packed package is missing package/src/index.ts"
+          if ! tar -tzf "$TARBALL" | grep -F 'package/dist/cli.js' >/dev/null; then
+            echo "packed package is missing package/dist/cli.js"
             exit 1
           fi
           tar -xOf "$TARBALL" package/package.json | node -e '
@@ -99,7 +98,7 @@ jobs:
         run: |
           mkdir -p dist
           VER="${GITHUB_REF_NAME#v}"
-          DEFINE="__VIDAGENT_VERSION__:\\\"$VER\\\""
+          DEFINE="__VIDAGENT_VERSION__:\"$VER\""
           bun build apps/cli/src/index.ts --compile --define "$DEFINE" --target bun-linux-x64 --outfile dist/vidagent-linux-x64
           bun build apps/cli/src/index.ts --compile --define "$DEFINE" --target bun-linux-arm64 --outfile dist/vidagent-linux-arm64
           bun build apps/cli/src/index.ts --compile --define "$DEFINE" --target bun-darwin-x64 --outfile dist/vidagent-darwin-x64

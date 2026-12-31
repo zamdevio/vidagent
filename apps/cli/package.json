@@ -8,7 +8,7 @@
   "scripts": {
     "start": "bun run src/index.ts",
     "build": "bun build ./src/index.ts --compile --outfile vidagent",
-    "prepublishOnly": "bun build ./src/index.ts --target bun --outfile ./dist/cli.js --define '__VIDAGENT_VERSION__:\"'$(node -p \"require('./package.json').version\")'\"'"
+    "prepack": "bun build ./src/index.ts --target bun --outfile ./dist/cli.js --define '__VIDAGENT_VERSION__:\"'$(node -p \"require('./package.json').version\")'\"'"
   },
   "description": "Free local video editing with AI agents \u2014 install a local editing stack (cuthol, agentcut, kinocut) and wire a brain lane (OpenCode or ocproxy).",
   "license": "MIT",
