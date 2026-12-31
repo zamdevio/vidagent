@@ -28,7 +28,7 @@ model drives them.
 
 <div align="center">
 
-[![vidagent showcase — animated preview](assets/vidagent-showcase.gif)](assets/vidagent-showcase.mp4)
+<a href="assets/vidagent-showcase.mp4"><img src="assets/vidagent-showcase.gif" width="100%" alt="vidagent showcase — animated preview"></a>
 
 ▶ **[Watch the full 66s promo with sound](assets/vidagent-showcase.mp4)**
 
