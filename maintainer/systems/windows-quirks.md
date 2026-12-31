@@ -52,3 +52,30 @@ Every gotcha we hit live, with the cure. If a new bug appears, check here first,
 - GitHub API requires a User-Agent header
 - codeload.github.com zip = the tag content without a Release object
 - ocproxy `--version` may print a usage wall → `Get-OCProxyVersion` (version cmd → flag → regex → first line)
+
+## Post-v1.0.4 lane B findings (2027-01-01, Windows native via PowerShell)
+
+- **Port collision WSL vs Windows:** both share loopback; a WSL service on 7410 blocks
+  Windows `ocproxy service start` on 7410. Configure one side persistently with
+  `ocproxy config set port <n>` (Windows test setup uses **7421**; 7420 was held by a WSL
+  `@domora` process). vidagent reads `ocproxy config get port` for wire/launch/driver URLs
+  and Codex provider `base_url`; don't hardcode 7410.
+- **cuthol setup + Claude on Windows:** cuthol 0.4.0 prints
+  `[CUTHOL-G632] Agent tool 'claude-code' has no writable config; registration is manual`
+  and writes nothing for Claude. vidagent's `wireAgent` now detects a missing `cuthol` entry
+  and adds it via `claude mcp add --scope user cuthol -- node <npm>/cuthol/dist/mcp_bin.js`
+  (idempotent; cuthol setup's G632 message is otherwise harmless). Codex setup writes its
+  own `[mcp_servers.cuthol]` fine.
+- **Bun.spawn Windows shims:** async `Bun.spawn(["claude", ...])` fails with
+  `ENOENT: uv_spawn 'claude'` on Windows even though `Bun.spawnSync`/`where.exe` find the
+  `.cmd` shim — resolve with `Bun.which()` first and spawn the resolved path. For `codex`,
+  npm's `codex.cmd` rejects `-c key="value"` args containing quotes (`The argument ...
+  contains a cmd.exe special character`); run the npm package's `bin/codex.js` with `node`
+  instead (fallback to resolved `codex.exe`/shim). Always `Set-Location $env:TEMP` before
+  invoking the CLI from PowerShell-over-WSL to avoid UNC cwd warnings from `cmd.exe`.
+- **doctor env path:** managed dir on Windows is `%APPDATA%\vidagent`, not
+  `~/.config/vidagent`; use `envShPath()`/`MANAGED_DIR()` for `env.sh` and backups.
+- **PowerShell 5.1 web/config quirks:** `Invoke-WebRequest` returns `.Content` as
+  `byte[]` for text/plain without charset (decode UTF-8 before parsing `SHA256SUMS`), and
+  Windows PowerShell writes UTF-8 **BOM** to JSON files (strip `^\uFEFF` before JSON.parse;
+  fixed for `opencode.json` and agent MCP probe).

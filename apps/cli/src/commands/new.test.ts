@@ -87,3 +87,18 @@ describe("vidagent new integration", () => {
     }
   });
 });
+
+import { codexSpawnArgv } from "./launch";
+describe("codex launcher invocation", () => {
+  test("win32 uses node + npm JS wrapper when codex resolves to a cmd shim", () => {
+    const js = "C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js";
+    expect(codexSpawnArgv({
+      platform: "win32", appData: "C:\\Users\\me\\AppData\\Roaming", resolved: "C:\\Users\\me\\AppData\\Roaming\\npm\\codex.cmd",
+      nodeAvailable: true, exists: (p) => p === js,
+    })).toEqual(["node", js]);
+  });
+  test("win32 native .exe or non-win32 uses the resolved command directly", () => {
+    expect(codexSpawnArgv({ platform: "win32", resolved: "C:\\bin\\codex.exe", exists: () => false })).toEqual(["C:\\bin\\codex.exe"]);
+    expect(codexSpawnArgv({ platform: "linux", resolved: "/usr/bin/codex", exists: () => false })).toEqual(["/usr/bin/codex"]);
+  });
+});

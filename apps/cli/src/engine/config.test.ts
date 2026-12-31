@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
-  wireMcpServers, setProvider, mcpSpecsFor, readConfig, backupFileName, type OpenCodeConfig,
+  wireMcpServers, setProvider, mcpSpecsFor, mcpSpecFor, readConfig, backupFileName, type OpenCodeConfig,
 } from "./config";
 
 const base = (): OpenCodeConfig => ({ $schema: "https://opencode.ai/config.json" });
@@ -65,6 +65,11 @@ describe("opencode config engine", () => {
     // win32 branch: falls back to cmd shim when APPDATA path is absent (linux test env)
     const win = mcpSpecsFor(new Set(), "win32");
     expect(["node", "cmd"]).toContain(win[0].entry.command[0]);
+  });
+
+  test("mcpSpecFor: Claude excludes cuthol by default, includes it for the fallback", () => {
+    expect(mcpSpecFor("claude", new Set(["agentcut"]), "linux").map((s) => s.id)).toEqual(["agentcut"]);
+    expect(mcpSpecFor("claude", new Set(["agentcut"]), "linux", { includeCuthol: true }).map((s) => s.id)).toEqual(["cuthol", "agentcut"]);
   });
 
   test("readConfig returns {} for missing file", () => {

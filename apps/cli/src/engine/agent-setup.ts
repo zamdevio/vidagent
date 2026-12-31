@@ -147,7 +147,11 @@ export function runCutholSetup(agent: AgentId): { ok: boolean; output: string; e
   return { ok: true, output };
 }
 
-export function registerClaudeMcp(selected: Set<string>, platform: string): {
+export function registerClaudeMcp(
+  selected: Set<string>,
+  platform: string,
+  opts: { includeCuthol?: boolean } = {}
+): {
   ok: boolean;
   added: string[];
   updated: string[];
@@ -155,7 +159,7 @@ export function registerClaudeMcp(selected: Set<string>, platform: string): {
   backup?: string | null;
   errors: string[];
 } {
-  const specs = mcpSpecFor("claude", selected, platform);
+  const specs = mcpSpecFor("claude", selected, platform, opts);
   const current = readClaudeMcpServers();
   const todo = specs.filter((s) => !claudeMcpMatches(current[s.id], { id: s.id, command: s.entry.command, env: s.entry.environment }));
   if (!todo.length) {
@@ -328,7 +332,11 @@ export function wireAgent(agent: AgentId, opts: { selected?: Set<string>; platfo
   let mcp = "";
   let backup: string | null | undefined;
   if (agent === "claude") {
-    const r = registerClaudeMcp(selected, platform);
+    // cuthol setup owns its own Claude entry on POSIX, but 0.4.0 on Windows
+    // reports G632 "manual registration" and writes nothing — fall back to
+    // registering it through the same idempotent CLI path when it is missing.
+    const hasCutholEntry = Boolean(readClaudeMcpServers().cuthol);
+    const r = registerClaudeMcp(selected, platform, { includeCuthol: !hasCutholEntry });
     backup = r.backup;
     if (r.errors.length) errors.push(...r.errors);
     const parts = [...r.added.map((x) => `+${x}`), ...r.updated.map((x) => `~${x}`)];

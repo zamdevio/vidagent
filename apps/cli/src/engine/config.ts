@@ -219,11 +219,12 @@ export type McpClient = "opencode" | "claude" | "codex";
 export function mcpSpecFor(
   client: McpClient,
   selected: Set<string>,
-  platform: string
+  platform: string,
+  opts: { includeCuthol?: boolean } = {}
 ): Array<{ id: string; entry: McpServerEntry }> {
   const specs = mcpSpecsFor(selected, platform);
   if (client === "opencode") return specs;
-  return specs.filter((s) => s.id !== "cuthol");
+  return specs.filter((s) => s.id !== "cuthol" || opts.includeCuthol === true);
 }
 
 /**

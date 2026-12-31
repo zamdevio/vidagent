@@ -156,6 +156,13 @@ describe("driver wiring (lane B)", () => {
     expect(JSON.parse(claudeSettingsMerge(prefixed, entries, "Venice").content).model).toBe("gemini-4-carbon");
   });
 
+  test("codex merge: updates provider base_url when ocproxy port changes", () => {
+    const existing = 'model = "m"\nmodel_provider = "ocproxy"\n\n[model_providers.ocproxy]\nname = "ocproxy"\nbase_url = "http://127.0.0.1:7410/v1"\nenv_key = "OCPROXY_API_KEY"\n';
+    const out = codexMerge(existing, 7421, "m");
+    expect(out).toContain('base_url = "http://127.0.0.1:7421/v1"');
+    expect(out).not.toContain("7410");
+  });
+
   test("codex merge: no blank-line growth on repeated rewires", () => {
     const existing = 'model = "Venice/m"\nmodel_provider = "ocproxy"\nmodel_catalog_json = "/p/c.json"\n\n\n[mcp_servers.browse]\ncommand = "browse"\n';
     const once = codexMerge(existing, 7410, "Venice/m", "/p/c.json");

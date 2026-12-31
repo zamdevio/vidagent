@@ -154,3 +154,27 @@ export async function fetchProxyModels(port: number, secret: string): Promise<Pr
     return [];
   }
 }
+
+/** Parse ocproxy's configured port from `config get port [--json]` output. */
+export function parseConfiguredPort(text: string): number | null {
+  try {
+    const j = JSON.parse(text) as { data?: { value?: unknown }; value?: unknown; port?: unknown };
+    const raw = j.data?.value ?? j.value ?? j.port;
+    const n = Number(raw);
+    if (Number.isInteger(n) && n > 0 && n < 65536) return n;
+  } catch {}
+  for (const re of [/^\s*value\s+(\d{1,5})\s*$/m, /^\s*port\s+(\d{1,5})\s*$/m]) {
+    const m = re.exec(text);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isInteger(n) && n > 0 && n < 65536) return n;
+    }
+  }
+  return null;
+}
+
+/** The port ocproxy is configured to use (Windows can run on e.g. 7420 alongside WSL 7410). */
+export function configuredPort(): number {
+  const r = oc(["config", "get", "port", "--json"]);
+  return parseConfiguredPort(r.text) ?? parseConfiguredPort(oc(["config", "get", "port"]).text) ?? 7410;
+}

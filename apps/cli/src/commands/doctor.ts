@@ -1,6 +1,6 @@
 // apps/cli/src/commands/doctor.ts - compact health check with the brain-lane rule.
 import { loadManifest } from "../../../../packages/manifest/src/index";
-import { readConfig } from "../engine/config";
+import { readConfig, envShPath } from "../engine/config";
 import { AGENTS, AGENT_IDS, probeAgent } from "../engine/agents";
 import { agentMcpNames, skillsState } from "../engine/agent-setup";
 import { embeddedExtensionState } from "../engine/extensions";
@@ -153,7 +153,7 @@ export async function doctorCommand(): Promise<void> {
   if (codexUrls.length) rows.push({ state: "ok", name: "codex driver", detail: codexUrls.join(", ") });
   if (which("claude")) {
     const live = process.env.ANTHROPIC_BASE_URL;
-    const envFile = join(homedir(), ".config", "vidagent", "env.sh");
+    const envFile = envShPath();
     const wired = live ? "active" : existsSync(envFile) && readFileSync(envFile, "utf8").includes("ANTHROPIC_BASE_URL") ? "wired (restart terminal to activate)" : "";
     rows.push(wired
       ? { state: "ok", name: "claude driver", detail: live ?? wired }

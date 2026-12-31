@@ -31,6 +31,7 @@ export async function wireCommand(args: string[]): Promise<void> {
     return;
   }
   if (!ocx.ensureService()) return;
+  const port = ocx.configuredPort();
 
   // 1b. ensure the agent CLI exists before touching its skills/MCP/config
   if (driver === "claude" || driver === "codex") {
@@ -87,7 +88,7 @@ export async function wireCommand(args: string[]): Promise<void> {
       ? await askConfirm("Create a 'freeai' upstream now? (needs your freeai.com API key)")
       : false;
     if (!wantFreeai) {
-      msg.info("create one in the ocproxy dashboard (http://127.0.0.1:7410) then re-run wire");
+      msg.info(`create one in the ocproxy dashboard (http://127.0.0.1:${port}) then re-run wire`);
       return;
     }
     const baseUrl = await promptValue("freeai base URL", "https://freeai.com/v1");
@@ -152,7 +153,6 @@ export async function wireCommand(args: string[]): Promise<void> {
     row("ok", "token", `${tokenName} minted (shown once - saved to env/config now)`);
   }
 
-  const port = 7410;
   // 4. driver-specific wiring
   let env: Record<string, string>;
   let codexChanged = false;

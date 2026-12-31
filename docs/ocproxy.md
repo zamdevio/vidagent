@@ -182,10 +182,11 @@ Launcher button 8 → tick "ocproxy": stops the service, removes `%APPDATA%\ocpr
 
 ## Ports (no hacks)
 
-Default port is **7410**. If it's busy (another process holds it), vidagent detects the
-failed startup and moves ocproxy to the first free port **7410–7419 using the official
-`ocproxy config set port <n>`** — then restarts the service. Nothing is killed, nothing is
-forced. The chosen port is what OpenCode gets wired to, so everything stays consistent.
+Default port is **7410**. If it's busy (another process holds it), ocproxy can be configured
+with `ocproxy config set port <n>` and restarted. vidagent reads the configured port with
+`ocproxy config get port` for `wire`/`launch`/driver URLs/catalog base URLs, so a Windows
+install can use e.g. **7421** while WSL stays on **7410** and both can run side by side. The chosen port is what OpenCode/driver configs are wired
+to, so everything stays consistent.
 
 ## Troubleshooting
 

@@ -316,9 +316,29 @@ function ensureCodexRootKeys(lines: string[], model?: string, catalogPath?: stri
 
 /** Pure TOML merge: root keys (model, model_provider) go before the first
  * table; our marked [model_providers.ocproxy] block is appended once. */
+function updateCodexProviderUrl(lines: string[], port: number): string[] {
+  const start = lines.findIndex((l) => /^\s*\[model_providers\.ocproxy\]\s*$/.test(l));
+  if (start === -1) return lines;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^\s*\[/.test(lines[i]!)) { end = i; break; }
+  }
+  let replaced = false;
+  for (let i = start + 1; i < end; i++) {
+    if (/^\s*base_url\s*=/.test(lines[i]!)) {
+      lines[i] = `base_url = "http://127.0.0.1:${port}/v1"`;
+      replaced = true;
+      break;
+    }
+  }
+  if (!replaced) lines.splice(start + 1, 0, `base_url = "http://127.0.0.1:${port}/v1"`);
+  return lines;
+}
+
 export function codexMerge(content: string, port: number, model?: string, catalogPath?: string): string {
   const hasProviderTable = content.includes("[model_providers.ocproxy]");
   const { root, tables } = ensureCodexRootKeys(content.split("\n"), model, catalogPath);
+  if (hasProviderTable) updateCodexProviderUrl(tables, port);
   const body = tables.join("\n").trim();
   const out = [...root, ...(body ? ["", body] : [])];
   if (!hasProviderTable) out.push("", codexBlock(port).trimEnd());
