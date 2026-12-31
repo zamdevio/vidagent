@@ -113,7 +113,8 @@ const V2_SERVER_IDS = ["cuthol", "agentcut", "kinocut", "yabbe"] as const;
 export function readConfig(path = OPENCODE_CONFIG_PATH()): OpenCodeConfig {
   if (existsSync(path)) {
     try {
-      return JSON.parse(readFileSync(path, "utf8")) as OpenCodeConfig;
+      // Windows PowerShell 5.x writes UTF-8 with BOM; strip it before parsing.
+      return JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, "")) as OpenCodeConfig;
     } catch {
       // corrupt config -> treat as empty; we never silently delete user data
       console.error("[vidagent] [warn] existing opencode.json is not valid JSON - it will be replaced (a .bak is kept)");

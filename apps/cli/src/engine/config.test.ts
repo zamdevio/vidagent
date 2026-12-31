@@ -1,5 +1,8 @@
 // apps/cli/src/engine/config.test.ts - V2 wiring contract, in-memory.
 import { describe, test, expect } from "bun:test";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import {
   wireMcpServers, setProvider, mcpSpecsFor, readConfig, type OpenCodeConfig,
 } from "./config";
@@ -66,5 +69,16 @@ describe("opencode config engine", () => {
 
   test("readConfig returns {} for missing file", () => {
     expect(readConfig("/nonexistent/opencode.json")).toEqual({});
+  });
+
+  test("readConfig accepts UTF-8 BOM (Windows PowerShell 5.x output)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vidagent-cfg-"));
+    try {
+      const p = join(dir, "opencode.json");
+      writeFileSync(p, "\uFEFF" + JSON.stringify({ mcp: { servers: { cuthol: { type: "local", command: ["cuthol", "mcp"] } } } }));
+      expect(Object.keys(readConfig(p).mcp!.servers!)).toEqual(["cuthol"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

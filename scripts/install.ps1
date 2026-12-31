@@ -67,7 +67,10 @@ if ((Get-Item $ArchivePath).Length -eq 0) {
 Write-Host "Verifying SHA256..."
 try {
   $SumsUrl = "https://github.com/$Repo/releases/download/v$Version/SHA256SUMS"
-  $Sums = (Invoke-WebRequest -Uri $SumsUrl -UseBasicParsing -TimeoutSec 15).Content
+  $SumsRaw = (Invoke-WebRequest -Uri $SumsUrl -UseBasicParsing -TimeoutSec 15).Content
+  # Windows PowerShell 5.1 returns .Content as byte[] for text/plain without charset.
+  if ($SumsRaw -is [byte[]]) { $Sums = [System.Text.Encoding]::UTF8.GetString($SumsRaw) }
+  else { $Sums = [string]$SumsRaw }
   $Expected = ($Sums -split "`n" | Where-Object { $_ -like "*$Archive*" }) -split '\s+' | Select-Object -First 1
   if ($Expected) {
     $Actual = (Get-FileHash $ArchivePath -Algorithm SHA256).Hash.ToLower()
