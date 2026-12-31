@@ -28,7 +28,9 @@ model drives them.
 
 <div align="center">
 
-[![vidagent showcase — made by the stack itself](assets/vidagent-showcase-poster.jpg)](assets/vidagent-showcase.mp4)
+[![vidagent showcase — animated preview](assets/vidagent-showcase.gif)](assets/vidagent-showcase.mp4)
+
+▶ **[Watch the full 66s promo with sound](assets/vidagent-showcase.mp4)**
 
 <sub>This promo was made by the stack itself — spoken voice, script fragments, code-drawn scenes, captions, synth music.
 Style recipes: [docs/styles.md](docs/styles.md) · [playbook](docs/playbook.md). Voiceover uses edge-tts (free, keyless, online).</sub>
