@@ -1,6 +1,6 @@
 # Phase — distribution pipeline
 
-**Status: BUILT (2026-12-30) — CI + installers + npm readiness done. Release test pending.**
+**Status: SHIPPED for v1.0.4 — CI + installers + npm trusted publishing verified; next-release upgrade check remains.**
 
 ## What's built
 
@@ -47,15 +47,18 @@ git tag v1.0.4 && git push origin main && git push origin v1.0.4
 vidagent upgrade --apply   # or: npm install -g vidagent@latest
 ```
 
-## What's left to verify (on first release)
-- [ ] CI runs green end-to-end (verify → github-release → publish-npm)
-- [ ] `curl -fsSL .../install.sh | bash` on a fresh linux box
-- [ ] `install.ps1` on a fresh win32
-- [ ] `vidagent upgrade --apply` moves to the next release
-- [ ] npm package installs and runs (`npm i -g vidagent && vidagent doctor`)
+## First-release verification (v1.0.4)
+- [x] CI runs green end-to-end (verify → github-release → publish-npm) — run `52981116960` attempt 2
+- [x] `install.sh` on fresh Linux/WSL (temp bin dir, SHA256 verified)
+- [x] `install.ps1` on real Windows via PowerShell (SHA256 verified, install --lane a, doctor, new, TTS)
+- [ ] `vidagent upgrade --apply` moves to the next release (needs a newer tag)
+- [x] npm package published `vidagent@1.0.4` with trusted publishing + provenance
+- [x] npm tarball install smoke (see v1.0.4 shipped record)
 
 ## npm trusted publishing setup (one-time, manual)
 1. npmjs.com → account settings → Publishing → "Trusted Publisher"
 2. Add: repo `zamdevio/vidagent`, workflow `release.yml`
-3. The package name `vidagent` is already owned by zamdev (0.0.1 published via pnpm)
+3. The package name `vidagent` is owned by zamdev (0.0.1 published via pnpm)
 4. The CI publishes using OIDC — no NPM_TOKEN needed (npm >= 11.5.1 required)
+5. Configured 2026-12-31 for `zamdevio/vidagent` + `release.yml`; first publish validated it
+   (workflow permissions: npm publish / stage publish / dist-tag).

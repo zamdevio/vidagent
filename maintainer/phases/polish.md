@@ -39,7 +39,7 @@ gh repo edit zamdevio/vidagent --add-topic bun,ffmpeg,mcp,opencode,ocproxy,ai-ag
 ### 3. maintainer/ filenames (drop prefixes, keep hyphens only when they aid scanning)
 Current → New:
 ```
-phases/ocproxy-translation.md → phases/ocproxy-translation.md       (shipped? move)
+shipped in ../shipped/v1.0.4.md
 phases/003-progress-everywhere.md        → phases/progress.md
 phases/004-driver-doctor.md              → phases/driver-doctor.md
 phases/005-release-checksums.md          → phases/checksums.md

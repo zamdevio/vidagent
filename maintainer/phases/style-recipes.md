@@ -1,14 +1,13 @@
 # Phase — Style recipes + repo showcase video
 
 **Status: PLANNED — post-v1.0.4 packaging phase.** The pre-release turnkey work
-(voiceover provider, agent playbook, starter templates, `vidagent new`) lives in
-`maintainer/phases/turnkey-setup.md` (R1–R6) and gates v1.0.4. This phase keeps
-the post-release style packaging: more showcase styles, AI-gen lane recipes,
-thumbnails, and docs polish beyond what v1.0.4 ships.
+(voiceover provider, agent playbook, starter templates, `vidagent new`) shipped in
+[v1.0.4](../shipped/v1.0.4.md). This phase keeps the post-release style packaging:
+more showcase styles, AI-gen lane recipes, thumbnails, and docs polish beyond v1.0.4.
 
 Drafted in the working tree (uncommitted as of 2026-12-31):
 - `docs/styles.md` (style recipe book — references the voiceover provider and
-  playbook that `turnkey-setup.md` makes real)
+  playbook shipped in [v1.0.4](../shipped/v1.0.4.md))
 - `assets/vidagent-showcase.mp4` + poster (rendered free-lane promo; README
   embed to be switched to a poster link — GitHub strips `<video>`)
 - README showcase section + docs table row
@@ -69,7 +68,7 @@ Reference styles decoded from real shorts (rating = fit for this stack):
    generation), rendered by the stack itself; shipped to `assets/` and
    embedded in the README
 4. ~~Vendor the portable pieces (TTS extension, synth script, caption engine)~~
-   **Moved to `turnkey-setup.md` R3/R4** — vendored pre-release so the recipes
+   **Shipped in `v1.0.4`** — vendored pre-release so the recipes
    and `vidagent new` work out of the box
 5. README "what it makes" section with thumbnails per style
 
