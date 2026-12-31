@@ -16,8 +16,10 @@
    projects through MCP tools; the Studio UI does NOT need to be running for the agent to work.
 
 ## Quirks
-- The Studio chat only works with Claude Code / Codex **subscriptions or env-wired drivers** —
-  with ocproxy + client tokens it runs on free lanes
+- Studio chat drives Claude Code / Codex CLIs; vidagent installs both for free and
+  env-wires them through ocproxy (or their own subscriptions). Both are also direct editors:
+  install/wire seeds cuthol skills + vidagent playbook + agentcut/kinocut/yabbe MCP entries.
+  `vidagent claude|codex` launches zero-write sessions; `vidagent new` bootstraps projects.
 - Opening the Studio separately (button 2) creates/uses the same workspace the MCP instance
   uses → refresh the browser page to see agent edits land on the timeline
 - "Connected" pill in the toolbar = bridge OK; the red banner is unrelated to bridge health

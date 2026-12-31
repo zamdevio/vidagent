@@ -67,6 +67,18 @@ describe("install planner (portable engine)", () => {
     expect(plan.steps.map((s) => s.id)).toContain("node");
   });
 
+  test("tts extension plans an extension action and pulls uv", () => {
+    const plan = buildInstallPlan(manifest, { platform: "linux", selected: ["tts"] });
+    expect(plan.steps.map((s) => s.id)).toContain("uv");
+    const tts = plan.steps.find((s) => s.id === "tts")!;
+    expect(tts.actions.some((a) => a.type === "extension")).toBe(true);
+  });
+
+  test("every lane preset includes the tts extension", async () => {
+    const { LANES } = await import("../../../../packages/core/src/lane");
+    for (const lane of LANES) expect(lane.components).toContain("tts");
+  });
+
   test("planToText renders a readable dry-run", () => {
     const plan = buildInstallPlan(manifest, { platform: "linux", selected: ["node", "cuthol"] });
     const t = planToText(plan);

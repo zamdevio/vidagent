@@ -11,7 +11,7 @@ function MANAGED_DIR_SAFE(): string {
   switch (process.platform) {
     case "darwin": return join(homedir(), "Library", "Application Support", "vidagent");
     case "win32": return join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "vidagent");
-    default: return process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config", "vidagent");
+    default: return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "vidagent");
   }
 }
 
@@ -25,35 +25,37 @@ export interface BackupResult {
   reason?: string;
 }
 
-/** Backup a user config before we modify it. Dedupes by content hash. */
-export function backupUserFile(path: string): BackupResult {
-  if (!existsSync(path)) return { saved: false, reason: "file absent - nothing to back up" };
+/** Save a specific previous content for a user config (dedupes identical content). */
+export function backupUserText(path: string, content: string): BackupResult {
   const dir = backupsDir();
   mkdirSync(dir, { recursive: true });
 
-  const content = readFileSync(path, "utf8");
   const hash = sha256(content);
-  const base = path.split("/").pop() ?? path;
+  const base = path.split(/[\\/]/).pop() ?? path;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const target = join(dir, `${base}.${stamp}`);
 
-  // dedupe: newest backup of the same base with the same content hash
+  // dedupe: any recent backup of the same base with the same content hash
   const siblings = readdirSync(dir).filter((f) => f.startsWith(base)).sort();
-  const newest = siblings.at(-1);
-  if (newest) {
-    const newestHash = sha256(readFileSync(join(dir, newest), "utf8"));
-    if (newestHash === hash) {
-      return { saved: false, path: join(dir, newest), reason: "unchanged since last backup" };
+  for (const sib of siblings.slice(-5).reverse()) {
+    if (sha256(readFileSync(join(dir, sib), "utf8")) === hash) {
+      return { saved: false, path: join(dir, sib), reason: "unchanged since last backup" };
     }
   }
 
   writeFileSync(target, content);
   // retention: keep the newest 5 per config file
-  const kept = siblings.concat(target.split("/").pop()!).slice(-5);
+  const kept = siblings.concat(target.split(/[\\/]/).pop()!).slice(-5);
   for (const f of readdirSync(dir)) {
     if (f.startsWith(base) && !kept.includes(f)) {
       try { unlinkSync(join(dir, f)); } catch {}
     }
   }
   return { saved: true, path: target };
+}
+
+/** Backup a user config before we modify it. Dedupes by content hash. */
+export function backupUserFile(path: string): BackupResult {
+  if (!existsSync(path)) return { saved: false, reason: "file absent - nothing to back up" };
+  return backupUserText(path, readFileSync(path, "utf8"));
 }

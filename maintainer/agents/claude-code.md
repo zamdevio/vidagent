@@ -14,11 +14,22 @@
    - `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1` — Claude Code fetches
      `GET /v1/models` from ocproxy at startup and populates `/model` with the token's
      catalog (verified 2.1.357: request goes to `GET /v1/models?limit=1000`).
-3. **Caveat:** a `modelPicker` block in `~/.claude/settings.json` with
-   `replaceBuiltInOptions: true` hides gateway-discovered rows. `wire claude` warns when
-   it sees one; remove the block to let ocproxy drive `/model`.
+3. **`/model` picker:** Claude Code gateway discovery drops non-Anthropic model ids;
+   `wire claude` therefore merges a generated `modelPicker` (all token models) into
+   `~/.claude/settings.json` using a backup-and-merge (backups in
+   `~/.config/vidagent/backups/`, deduped). It also strips conflicting `ANTHROPIC_*`
+   env overrides from that file while keeping theme/statusline/other env.
+   `vidagent claude` writes a separate session settings file (zero-write launcher).
 4. With these env vars set, Claude Code skips its OAuth login and talks to ocproxy —
    Anthropic wire format in, free-lane upstream out.
+5. **Skills + MCP (R1–R4):** `wire claude` / `install` ensure the CLI + `~/.claude`,
+   run `cuthol setup --agent claude-code --apply` (cuthol MCP entry + 10 cuthol skills),
+   seed the vidagent playbook skill in `~/.claude/skills/vidagent/` (marker
+   `.vidagent-skill.json`), and register `agentcut`, `kinocut` (+ `yabbe` if installed)
+   with `claude mcp add --scope user ...` (idempotent; compares `~/.claude.json`
+   `mcpServers`; backs up before changes). cuthol owns the `cuthol` entry — vidagent
+   never double-writes it. Verified live with Claude Code 2.1.357: `claude mcp list`
+   shows browse/cuthol/agentcut/kinocut/yabbe; doctor shows 10 cuthol + playbook.
 
 ## Quirks
 - Env vars are User-scope → **new terminals only**; running terminals keep old env

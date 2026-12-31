@@ -43,21 +43,32 @@ cd ~/Tools/vidagent/apps/cli && bun link && cd ../..
 Then:
 
 ```bash
-vidagent install              # asks which lane in a picker, shows the plan, confirms
+vidagent install              # asks which lane in a picker; installs tools, skills, MCP + voiceover
+vidagent new my-short         # creates a ready Cuthol project (template + SCRIPT.md + prompt)
 ```
 
 That's it. `vidagent install` is smart: it probes what's already healthy and skips it,
-recovers broken installs, and only installs what your lane needs.
+recovers broken installs, installs the agent CLI(s) your lane needs, seeds the cuthol
+skills + vidagent playbook skill + editing MCP servers for each selected agent, and
+installs the bundled voiceover extension (edge-tts: free, keyless, **online**).
+
+`vidagent new <name>` creates a project with `compositions/main/index.html` (light
+editorial by default, or `--style dark` / `blank`), a karaoke caption engine, word-lock
+helpers, `SCRIPT.md`, `README.md` with a paste-ready prompt, `tools/synth_assets.py`
+(100 BPM bed + SFX), and sets the project TTS provider to `ext:tts-command`. Pick
+`--aspect 9:16|16:9|1:1|4:5`, `--fps 30`, `--voice andrew` (or `vidagent voice list`).
 
 Requirements: [Bun](https://bun.sh) 1.1+ (standalone and npm paths don't need it for the binary, but the editing stack uses npm for tools).
 Works on Linux, WSL, macOS, Windows.
 
 ## First edit (2 minutes)
 
-1. Open your lane's client:
-   - **Lane A**: run `opencode` in the repo/folder you want to work from
-   - **Lane B**: open Claude Code or Codex (after `vidagent wire claude` / `wire codex`)
-2. Paste a starter prompt (change the path):
+1. Open your lane's client in the project folder (`cd my-short`):
+   - **Lane A**: `opencode` (MCP servers + skills are already in its roster)
+   - **Lane B**: run `vidagent claude` / `vidagent codex` (zero-write launcher) or bare
+     `claude` / `codex` after `vidagent wire claude` / `wire codex` — skills + MCP are
+     installed for the selected agent too
+2. Paste a starter prompt (from `README.md` for a new project, or change the path):
 
 ```
 Trim the first 10 seconds of ~/Videos/pencil.mp4, add a centered title 'Hello',
@@ -73,7 +84,8 @@ More prompts, easy → heavy: [examples.md](https://github.com/zamdevio/vidagent
 ```bash
 vidagent doctor
 ```
-Shows the manifest, tools, your active brain lane, MCP wiring, and drivers — with
+Shows the manifest, tools, your active brain lane, per-client CLI + skills + MCP
+entries (`opencode`, `claude`, `codex`), voiceover extension state, and drivers — with
 counts and fix hints. Exit code is non-zero when something is broken (script-friendly).
 
 ## Adding YABBE (the browser editor, optional)
@@ -110,11 +122,14 @@ Protected tools (uv, docker, node) are never blanket-removed — they host other
 
 | Command | Alias | What |
 |---|---|---|
-| `vidagent install` | `i` | plan + install (lane-aware, health-aware) |
+| `vidagent install` | `i` | plan + install (lane/agent-aware, skills + MCP + TTS) |
+| `vidagent new <name>` | `n` | ready Cuthol project + template + script/prompt |
+| `vidagent voice list` | | edge-tts voices (curated + online; `--lang`, `--json`) |
 | `vidagent uninstall` | `uni` | plan + remove (data kept by default) |
-| `vidagent doctor` | | health check |
+| `vidagent doctor` | | health check (tools, agents, skills, MCP, TTS, drivers) |
 | `vidagent upgrade` | `up` | self-update |
-| `vidagent wire claude/codex` | | lane B: connect a driver through ocproxy |
+| `vidagent wire claude/codex` | | lane B: persist driver env/model picker/skills/MCP through ocproxy |
+| `vidagent claude` / `vidagent codex` | | lane B zero-write session launchers |
 | `vidagent config env list` | | inspect managed env (secrets masked) |
 
 ## Where things live
@@ -124,7 +139,11 @@ Protected tools (uv, docker, node) are never blanket-removed — they host other
 | `~/.config/vidagent/` (linux/wsl) | managed config, env files, **backups of your configs before we touch them** |
 | `~/Library/Application Support/vidagent/` (mac) | same, platform layout |
 | `%APPDATA%\vidagent\` (win32) | same, platform layout |
-| `~/.config/opencode/opencode.json` | OpenCode's own config — we only add our MCP entries, with backup + rollback |
+| `~/.config/opencode/opencode.json` | OpenCode's own config — only written when OpenCode is selected/present, with backup + rollback |
+| `~/.claude/settings.json` / `~/.claude.json` | Claude Code settings + user MCP entries — wire merges with backups in `~/.config/vidagent/backups/` |
+| `~/.codex/config.toml` | Codex config — root keys + marked vidagent blocks only; user tables preserved |
+| `~/.cuthol/extensions/tts-command/` | bundled edge-tts extension (managed files; free/keyless/online) |
+| `~/.claude/skills/`, `~/.codex/skills/`, `~/.config/opencode/skills/` | cuthol's 10 skills + vidagent-owned playbook skill |
 
 ## When something's off
 

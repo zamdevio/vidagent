@@ -10,6 +10,8 @@ import { upgradeCommand } from "./commands/upgrade";
 import { doctorCommand } from "./commands/doctor";
 import { wireCommand } from "./commands/wire";
 import { launchCommand } from "./commands/launch";
+import { voiceCommand } from "./commands/voice";
+import { newCommand } from "./commands/new";
 import { configCommand } from "./commands/config";
 import { aboutCommand } from "./commands/about";
 import { helpIndex, helpFor } from "./help";
@@ -28,7 +30,7 @@ hub feeding Claude Code / Codex. Everything runs on your machine.
 Common start:  vidagent install --yes      then open OpenCode and talk.
 Docs:          docs/brain-lane.md (which brain?), docs/examples.md (prompts).`;
 
-const VALUE_FLAGS = new Set(["id", "lane", "data"]);
+const VALUE_FLAGS = new Set(["id", "lane", "data", "agents", "style", "aspect", "fps", "title", "voice", "add-to"]);
 function parseFlags(argv: string[]) {
   const flags: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
@@ -55,7 +57,7 @@ function parseFlags(argv: string[]) {
   return flags as Record<string, string | boolean | undefined> & { _pos?: string };
 }
 
-const ALIAS: Record<string, string> = { i: "install", uni: "uninstall", up: "upgrade", ver: "version" };
+const ALIAS: Record<string, string> = { i: "install", uni: "uninstall", up: "upgrade", ver: "version", n: "new" };
 const wantsHelp = args.includes("-h") || args.includes("--help");
 
 // bare invocation: the help index (about lives only in `vidagent about`)
@@ -112,11 +114,12 @@ try {
         force: Boolean(f.force),
         lane: typeof f.lane === "string" ? f.lane : undefined,
         selected: typeof f.id === "string" ? f.id.split(",") : [],
+        agents: typeof f.agents === "string" ? f.agents.split(",") : undefined,
       });
       break;
     }
     case "uninstall":
-      await uninstallCommand(args.filter((a) => a !== "--yes"));
+      await uninstallCommand(args);
       break;
     case "wire":
       await wireCommand(args);
@@ -127,6 +130,24 @@ try {
     case "codex":
       await launchCommand("codex", args);
       break;
+    case "voice":
+      await voiceCommand(args);
+      break;
+    case "new": {
+      const f = parseFlags(args);
+      const pos = typeof f._pos === "string" ? f._pos.split(",")[0] : undefined;
+      await newCommand({
+        name: pos,
+        style: typeof f.style === "string" ? f.style : undefined,
+        aspect: typeof f.aspect === "string" ? f.aspect : undefined,
+        fps: typeof f.fps === "string" ? Number(f.fps) : undefined,
+        title: typeof f.title === "string" ? f.title : undefined,
+        voice: typeof f.voice === "string" ? f.voice : undefined,
+        addTo: typeof f["add-to"] === "string" ? f["add-to"] : undefined,
+        force: Boolean(f.force),
+      });
+      break;
+    }
     case "config":
       await configCommand(args);
       break;

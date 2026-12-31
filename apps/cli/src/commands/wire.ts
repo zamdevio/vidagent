@@ -8,6 +8,8 @@ import { setManagedEnv, activateShellEnv, ensureFishSource, readManaged } from "
 import * as ocx from "../engine/ocproxy";
 import { claudeDriverPlan, codexDriverPlan, codexConfigPath, codexModelCatalog, claudeSettingsPath, claudeSettingsMerge, applyClaudeSettings, readCodexModel, applyDriverFiles } from "../engine/drivers";
 import { laneById } from "@vidagent/core";
+import { ensureAgent, type AgentId } from "../engine/agents";
+import { wireAgent, installedMcpComponents } from "../engine/agent-setup";
 
 
 
@@ -29,6 +31,16 @@ export async function wireCommand(args: string[]): Promise<void> {
     return;
   }
   if (!ocx.ensureService()) return;
+
+  // 1b. ensure the agent CLI exists before touching its skills/MCP/config
+  if (driver === "claude" || driver === "codex") {
+    const ensured = await ensureAgent(driver as AgentId, { yes: flagsYes });
+    if (!ensured.ok) {
+      msg.fail(ensured.error ?? `${driver} CLI not available`);
+      return;
+    }
+    if (ensured.installed) row("ok", "agent", `${driver} CLI installed`);
+  }
 
   // 2. enabled upstreams to route through (comma-separated or repeated --upstream)
   const rawUpstreams: string[] = [];
@@ -143,6 +155,7 @@ export async function wireCommand(args: string[]): Promise<void> {
   const port = 7410;
   // 4. driver-specific wiring
   let env: Record<string, string>;
+  let codexChanged = false;
 
   const primary = upstreams[0];
 
@@ -195,22 +208,7 @@ export async function wireCommand(args: string[]): Promise<void> {
     if (plan.files.length) applyDriverFiles(plan);
     for (const n of plan.notes) msg.info(n);
 
-    // Restart the managed Codex app-server daemon with the new env/catalog so
-    // open/new TUIs don't keep a stale token or bundled model picker.
-    if (Bun.which("codex") && (rotated || plan.files.length > 0)) {
-      const ver = Bun.spawnSync(["codex", "app-server", "daemon", "version"], { stdout: "pipe", stderr: "pipe" });
-      if (ver.exitCode === 0 && String(ver.stdout).includes('"status":"running"')) {
-        const restarted = Bun.spawnSync(["codex", "app-server", "daemon", "restart"], {
-          env: { ...process.env, ...env },
-          stdout: "pipe",
-          stderr: "pipe",
-        });
-        if (restarted.exitCode === 0) row("ok", "daemon", "codex app-server restarted with fresh token/catalog");
-        else msg.warn("codex daemon restart failed - run: codex app-server daemon restart");
-      } else {
-        msg.info("if Codex is already open: restart it so /model reloads");
-      }
-    }
+    codexChanged = rotated || plan.files.length > 0;
   }
   setManagedEnv(env);
   const activation = activateShellEnv(readManaged().managedEnv ?? {}, { win32Setx: true });
@@ -219,6 +217,34 @@ export async function wireCommand(args: string[]): Promise<void> {
   if (activation.rcUpdated) row("ok", "shell", `sourced from ${activation.rcUpdated}`);
   if (fish) row("ok", "fish", `sourced from ${fish}`);
   if (activation.setxCount) row("ok", "win32", `${activation.setxCount} var(s) via setx`);
+
+  // 4b. existing users: install skills + MCP entries for this client too
+  if (driver === "claude" || driver === "codex") {
+    const res = wireAgent(driver as AgentId, { selected: installedMcpComponents() });
+    row(res.ok ? "ok" : "fail", `${driver} agent`, `${res.skills ?? ""}${res.skills && res.mcp ? " · " : ""}${res.mcp ?? ""}`);
+    if (res.backup) msg.info(`backup: ${res.backup}`);
+    for (const err of res.errors) msg.warn(`${driver}: ${err}`);
+    if (driver === "codex" && (res.mcp !== "already registered" || res.skills?.includes("updated"))) codexChanged = true;
+  }
+
+  // Restart the managed Codex app-server daemon after ALL config/catalog/MCP
+  // changes so open/new TUIs pick up the fresh token, catalog and MCP roster.
+  if (driver === "codex" && Bun.which("codex") && codexChanged) {
+    const ver = Bun.spawnSync(["codex", "app-server", "daemon", "version"], { stdout: "pipe", stderr: "pipe" });
+    if (ver.exitCode === 0 && String(ver.stdout).includes('"status":"running"')) {
+      const restarted = Bun.spawnSync(["codex", "app-server", "daemon", "restart"], {
+        env: { ...process.env, ...env },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      if (restarted.exitCode === 0) row("ok", "daemon", "codex app-server restarted with fresh token/catalog");
+      else msg.warn("codex daemon restart failed - run: codex app-server daemon restart");
+    } else {
+      msg.info("if Codex is already open: restart it so /model reloads");
+    }
+  } else if (driver === "codex" && !codexChanged) {
+    msg.info("codex config/catalog/MCP already in sync - daemon restart not needed");
+  }
 
   // 5. guidance (one restart line, then per-driver test hint)
   msg.info(`restart terminals (or: source ${activation.sh})`);

@@ -102,10 +102,68 @@ Virtual Machine Platform need elevation; a reboot is usually required once.
 ## Agentcut Studio
 
 ### "No coding agent is installed on this computer"
-**Expected for us:** the studio chat only drives Claude Code / Codex (paid agents).
-Your free brain is OpenCode via MCP - edit in OpenCode, use the Studio as the visual
-review window. Don't type in the studio chat box.
+**Fixed:** `vidagent install --lane b-claude|b-codex|b-both` or `--agents claude,codex`
+installs Claude Code / Codex (free npm installs) and wires them to ocproxy — they are
+direct editors now, and Studio chat can drive them too. For an existing setup run
+`vidagent wire claude` / `vidagent wire codex` to install skills + MCP as well.
 
 ## Still broken?
 Run launcher button **6** (Health check) and paste the red lines. Every step is
 idempotent - re-running **1** (setup) is always safe and repairs only what's missing.
+
+
+## Turnkey setup (`new`, skills/MCP, voiceover)
+
+### `vidagent install` skipped OpenCode config on lane B
+**Expected:** OpenCode config is only written when OpenCode is selected and present.
+Use `--lane a`, `--agents opencode`, or `--id opencode` if you want OpenCode wired too.
+
+### `claude mcp add` / Claude MCP entries
+- `vidagent wire claude` adds `agentcut`, `kinocut` (+ `yabbe` if installed) via
+  `claude mcp add --scope user`; cuthol owns its own `cuthol` entry. Re-running is
+  idempotent (existing identical entries are skipped; changed ones are removed/re-added).
+- `~/.claude.json` is backed up under `~/.config/vidagent/backups/` before changes.
+- Check with `claude mcp list` / `claude mcp get agentcut`; fix hint from
+  `vidagent doctor` (`claude mcp` row).
+
+### Skills missing after install/wire
+- `cuthol setup --agent <id> --apply` only installs cuthol skills when the agent's home
+  dir exists; `vidagent` ensures the CLI + home dir first (`~/.claude`, `~/.codex`,
+  `~/.config/opencode`). If an agent CLI was missing, install it and re-run
+  `vidagent wire claude` / `vidagent wire codex` (or `vidagent install --yes`).
+- `vidagent doctor` shows `claude skills` / `codex skills` / `opencode skills`:
+  `10 cuthol + vidagent playbook` means healthy.
+
+### Codex config / MCP TOML
+- vidagent only edits root keys (`model`, `model_provider`, `model_catalog_json`) and its
+  two marked blocks (`vidagent ocproxy provider`, `vidagent mcp servers`). User tables are
+  preserved and backed up. If a server table already exists outside our block it is skipped
+  (never duplicated); `codex mcp list` shows what Codex sees.
+- After rewiring, if Codex is open run `codex app-server daemon restart` (wire does this
+  automatically when the daemon is running). Model picker entries come from
+  `~/.config/vidagent/codex-models.json`; FreeAI is chat-only and excluded from the Codex
+  catalog until ocproxy translates Responses→chat.
+- Claude `/model` uses the generated `modelPicker` in `~/.claude/settings.json`; remove
+  hand-written `modelPicker`/`ANTHROPIC_MODEL` overrides if `/model` looks stale.
+
+### Voiceover / edge-tts (`tts` extension)
+- `vidagent install --id tts --yes` writes the 4 embedded files to
+  `~/.cuthol/extensions/tts-command/` (idempotent file-set compare). `vidagent new` installs
+  it automatically and sets the project default provider `ext:tts-command`.
+- Synthesis runs `uv run --no-project --with edge-tts python ...`: first run downloads
+  edge-tts via uv, and **synthesis needs network** (edge-tts is free and keyless but online).
+  Offline `vidagent voice list` prints curated aliases + an offline note instead of failing.
+- If synth fails, check `uv --version`, network access, and the full error in
+  `cuthol speech synthesize --text "test" --voice andrew`; use a full voice id from
+  `vidagent voice list --lang <code>` if an alias is rejected.
+- Uninstall removes only the 4 managed extension files and the folder if empty; extra
+  user files in that folder are kept.
+
+### `vidagent new` problems
+- `directory is not empty` → use `--force` or a new folder / `--add-to <empty-or-existing-project>`.
+- `cuthol not found on PATH` → run `vidagent install --yes` first.
+- Template preview errors (`G430`/`G431`) → run `cuthol composition preview --cue <cue>` after
+  edits; keep `window.__timelines["main"]` assigned at the end of the script and never
+  place positioned elements without `position:absolute`. `ffmpeg G212` warning is harmless.
+- The project default TTS provider is set at creation; if you copy a project or manually
+  delete `cuthol.sequence.json`, re-run `cuthol speech providers --tts ext:tts-command`.

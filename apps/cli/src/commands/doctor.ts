@@ -1,6 +1,9 @@
 // apps/cli/src/commands/doctor.ts - compact health check with the brain-lane rule.
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { readConfig } from "../engine/config";
+import { AGENTS, AGENT_IDS, probeAgent } from "../engine/agents";
+import { agentMcpNames, skillsState } from "../engine/agent-setup";
+import { embeddedExtensionState } from "../engine/extensions";
 import { readCodexBaseUrls } from "../engine/drivers";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -70,6 +73,15 @@ export async function doctorCommand(): Promise<void> {
         : { state: "skip", name: "speech", detail: "engine not downloaded" });
       continue;
     }
+    if (c.kind === "extension") {
+      const st = embeddedExtensionState(c.id);
+      rows.push(st.healthy
+        ? { state: "ok", name: c.id, detail: st.detail }
+        : st.present
+          ? { state: "warn", name: c.id, detail: `${st.detail} — fix: vidagent install --id ${c.id} --yes` }
+          : { state: "skip", name: c.id, detail: "not installed — fix: vidagent install --yes" });
+      continue;
+    }
     if (c.kind === "uvx") {
       // uvx tools are runtime-fetched: healthy = uv present (fetch happens on use)
       rows.push(which("uv")
@@ -114,6 +126,28 @@ export async function doctorCommand(): Promise<void> {
   rows.push(provider?.baseURL
     ? { state: "ok", name: "brain provider", detail: `${provider.baseURL}${provider.apiKey ? "" : " (no key)"}` }
     : { state: "skip", name: "brain provider", detail: "not set (lane A free-lane is fine)" });
+
+  // per-client agent rows: CLI, skills (cuthol + vidagent playbook), MCP entries
+  for (const id of AGENT_IDS) {
+    const agent = AGENTS[id];
+    const probe = probeAgent(id);
+    if (!probe.present) {
+      rows.push({ state: "skip", name: `${id} cli`, detail: "not installed" });
+      continue;
+    }
+    rows.push({ state: "ok", name: `${id} cli`, detail: probe.version ?? "installed" });
+    const sk = skillsState(id);
+    const skillsOk = sk.cuthol >= 10 && sk.vidagent;
+    const fix = id === "opencode" ? "vidagent install --yes" : `vidagent wire ${id}`;
+    rows.push(skillsOk
+      ? { state: "ok", name: `${id} skills`, detail: `${sk.cuthol} cuthol + vidagent playbook` }
+      : { state: "warn", name: `${id} skills`, detail: `${sk.cuthol} cuthol${sk.vidagent ? " + vidagent playbook" : " (playbook missing)"} — fix: ${fix}` });
+    const names = agentMcpNames(id);
+    const hasCore = names.includes("cuthol") && (names.includes("agentcut") || names.includes("kinocut"));
+    rows.push(names.length && hasCore
+      ? { state: "ok", name: `${id} mcp`, detail: names.join(", ") }
+      : { state: "warn", name: `${id} mcp`, detail: `${names.join(", ") || "none wired"} — fix: ${fix}` });
+  }
 
   const codexUrls = readCodexBaseUrls();
   if (codexUrls.length) rows.push({ state: "ok", name: "codex driver", detail: codexUrls.join(", ") });

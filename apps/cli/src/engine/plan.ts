@@ -6,7 +6,7 @@ import { isPortableKind } from "../../../../packages/manifest/src/index";
 export type Platform = "linux" | "darwin" | "win32";
 
 export interface PlanAction {
-  type: "npm-install" | "script" | "apt" | "brew" | "docker-run" | "winget" | "note";
+  type: "npm-install" | "script" | "apt" | "brew" | "docker-run" | "winget" | "extension" | "note";
   pkg?: string;
   url?: string;
   lines?: string[];
@@ -36,7 +36,7 @@ export interface InstallPlan {
 // install order: node unlocks npm-based tools; uv unlocks uvx kinds; docker last.
 const ORDER: Record<string, number> = {
   node: 0, uv: 1, ffmpeg: 2, opencode: 3, cuthol: 4, agentcut: 5,
-  ocproxy: 6, claudedriver: 7, codexdriver: 8, kinocut: 9, speech: 10, yabbe: 11, desktop: 12,
+  ocproxy: 6, claudedriver: 7, codexdriver: 8, kinocut: 9, speech: 10, tts: 11, yabbe: 12, desktop: 13,
 };
 
 function aptOrBrew(platform: Platform, pkg: string): PlanAction {
@@ -93,7 +93,10 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
     return c && (c.kind === "npm" || c.kind === "claudedriver" || c.kind === "codexdriver" ||
       (c.kind === "opencode" && opts.platform === "win32"));
   });
-  const needsUv = [...chosen].some((id) => allById.get(id)?.kind === "uvx");
+  const needsUv = [...chosen].some((id) => {
+    const k = allById.get(id)?.kind;
+    return k === "uvx" || k === "extension";
+  });
   if (needsNode) chosen.add("node"); // npm-based tools depend on node
   if (needsUv || explicit.size === 0) chosen.add("uv"); // uvx kinds depend on uv
 
@@ -153,6 +156,9 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
         case "speech":
           actions.push({ type: "cuthol-speech" });
           break;
+        case "extension":
+          actions.push({ type: "extension", pkg: c.id });
+          break;
         case "desktop":
           skipped.push({ id, reason: "desktop installers land in an upcoming slice (.deb/AppImage upstream)" });
           continue;
@@ -187,6 +193,7 @@ export function planToText(plan: InstallPlan): string {
       else if (a.type === "apt") lines.push(`      sudo apt install -y ${a.pkg}`);
       else if (a.type === "brew") lines.push(`      brew install ${a.pkg}`);
       else if (a.type === "docker-run") lines.push(`      docker run ${a.pkg}`);
+      else if (a.type === "extension") lines.push(`      install embedded extension -> ~/.cuthol/extensions/tts-command/`);
       else if (a.type === "note") for (const l of a.lines ?? []) lines.push(`      note: ${l}`);
     }
   }

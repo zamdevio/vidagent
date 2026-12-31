@@ -92,10 +92,28 @@ so any driver works with any upstream — there is no `--protocol` flag to set.
 - **Launchers** — `vidagent claude` uses `claude --settings <managed session file>` and
   `vidagent codex` passes `-c` overrides for provider/model/catalog; both inject the managed
   env and refresh the catalog from ocproxy, leaving user config files untouched.
+  For a fresh project use `vidagent new <name>`; open the project and paste `README.md`'s prompt.
 
-vidagent's MCP servers stay wired to **OpenCode** regardless — but you can register the
-same MCP config in Claude Code / Codex (`~/.claude.json` / `~/.codex/config.toml`) if you
-want the editing tools there too.
+### Skills + MCP for each agent
+
+`vidagent install` and `vidagent wire claude|codex` (for existing users) install the editing
+tooling for each selected/present agent. The agent CLI is ensured first (installed on demand
+with `--yes` / TTY confirm; non-TTY prints the exact install command), then its home folder,
+skills, MCP entries and provider wiring are set up in that order:
+
+| Client | Skills | MCP servers |
+|---|---|---|
+| OpenCode | `cuthol setup --agent opencode --apply` + vidagent playbook | OpenCode config (`mcp.servers.*`, owned by vidagent) — cuthol, agentcut, kinocut, yabbe |
+| Claude Code | `cuthol setup --agent claude-code --apply` (10 cuthol skills) + vidagent playbook | cuthol via cuthol setup; agentcut + kinocut (+ yabbe) via `claude mcp add --scope user` (idempotent; `~/.claude.json` backed up) |
+| Codex | `cuthol setup --agent codex --apply` + vidagent playbook | cuthol via cuthol setup; agentcut + kinocut (+ yabbe) in `~/.codex/config.toml` under the marked `[mcp_servers.*]` block |
+
+Configs are backed up under `~/.config/vidagent/backups/` before changes; re-running is
+idempotent (identical files/skip). OpenCode config is only written when OpenCode is selected
+and present — lane B installs do not touch it. `vidagent doctor` shows each client's CLI,
+skills state and MCP entries with fix hints.
+
+Claude Code and Codex get the editing MCP servers and skills wired automatically (see
+the table above); no manual `~/.claude.json` / `~/.codex/config.toml` edits are needed.
 
 ## Dashboard + pairing (launcher button 6)
 
@@ -127,19 +145,25 @@ Restart terminals → agentcut Studio detects `claude` → its chat drives edits
 your OpenCode free lane via ocproxy**. Requires the `go` upstream (free-lane key from
 OpenCode auth).
 
-## Which Studio driver? (claude vs codex)
+## Claude Code / Codex as direct agents (+ Studio chat)
 
-agentcut's Studio chat drives `claude` or `codex` CLIs. vidagent wires either to ocproxy:
+Claude Code and Codex are first-class direct editors: `vidagent install` installs the CLI
+when selected (`--lane b-claude|b-codex|b-both` or `--agents claude|codex|opencode`), runs
+`cuthol setup --agent ... --apply`, installs the vidagent playbook skill, registers
+agentcut/kinocut/yabbe MCP servers, and wires the ocproxy provider/catalog. agentcut
+Studio's chat box can also drive the same `claude`/`codex` CLIs.
 
 | Driver | Wire format | Pick it when… | Setup writes |
 |---|---|---|---|
-| **Claude Code CLI** | anthropic | you prefer claude UX; works with Venice + FreeAI | managed env + `~/.claude/settings.json` modelPicker + backup |
-| **Codex CLI** | openai (Responses) | you prefer codex UX; needs a Responses-capable upstream (Venice) | `~/.codex/config.toml` pointer + managed catalog + `OCPROXY_API_KEY` env |
+| **Claude Code CLI** | anthropic | you prefer claude UX; works with Venice + FreeAI | managed env + `~/.claude/settings.json` modelPicker/backup + `~/.claude.json` MCP entries + skills |
+| **Codex CLI** | openai (Responses) | you prefer codex UX; needs a Responses-capable upstream (Venice) | `~/.codex/config.toml` root keys/pointers + marked MCP block + managed catalog + `OCPROXY_API_KEY` env + skills |
 
-Both drivers work with any ocproxy-translated format (anthropic ↔ openai ↔ gemini), but
+Both drivers work with ocproxy-translated formats (anthropic ↔ openai ↔ gemini), but
 Codex's `/v1/responses` wire needs an upstream that implements it; chat-only upstreams like
 FreeAI are filtered out of the Codex catalog until ocproxy adds Responses→chat translation.
-Both are free installs; `vidagent doctor` checks the driver env and config it wrote.
+Both are free installs. Use `vidagent claude` / `vidagent codex` for zero-write sessions, or
+bare `claude` / `codex` after `vidagent wire ...`; `vidagent doctor` checks per-client CLI,
+skills, MCP entries and driver config.
 
 ## Upgrades
 

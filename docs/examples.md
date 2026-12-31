@@ -4,6 +4,46 @@ Paste these into OpenCode (launcher buttons 3/4/5). Replace file paths with your
 The heavy ones assume the test video: `C:\Users\abdizamed\Videos\pencil.mp4`.
 Each example lists which MCP server does the work and how to verify.
 
+## From scratch (a whole video, no footage needed)
+
+Start a project first:
+
+```bash
+vidagent new my-short --style light --aspect 9:16 --voice andrew
+cd my-short
+# open opencode, or: vidagent claude / vidagent codex
+```
+
+Then paste the prompt from `my-short/README.md` (it already contains the full QA/mix/render
+recipe) or use one of these:
+
+### F1 — Light editorial product story (default template)
+```
+Read SCRIPT.md and the vidagent playbook. Write a 45s script for <product> at 150-210 wpm,
+hook in the first 3 seconds. Synthesize the voiceover with voice andrew (default provider
+ext:tts-command). Rebuild compositions/main/index.html in light editorial style: warm paper,
+ink type, one orange accent, numbered kickers, framed UI panels, karaoke captions driven by
+the VO word timings, every beat locked with C.word(). Run tools/synth_assets.py for the 100 BPM
+bed + SFX and mix it under the voice. Show monitor frames, verify 0 errors, normalize to
+-14 LUFS, duck music -12 dB, render master_1080p with --overlay-res native.
+```
+
+### F2 — Dark data-viz explainer
+```
+Read SCRIPT.md and the vidagent playbook. Make a 60s 9:16 dark data-viz explainer about
+<product>: one hero counter locked to the spoken number, provider chips popping word-by-word,
+a terminal that types the real command when the voice says it. Voice andrew, karaoke captions,
+synth music bed with cuts on beat. QA frames + verify 0 errors before the -14 LUFS master.
+```
+
+### F3 — Faceless documentary (your footage)
+```
+Transcribe <file> locally, remove pauses/fillers, tighten the story, add karaoke-style
+captions, one subtle zing on the hook, normalize to -14 LUFS and export master_1080p.
+```
+- All free-lane prompts: voice is edge-tts (free, keyless, **online**); AI image/video
+  generation is opt-in with your own keys and not needed for these styles.
+
 ## Level 1 - Easy (one tool call each)
 
 ### 1.1 Trim + title

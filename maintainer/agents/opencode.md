@@ -34,3 +34,16 @@
 - Its NSIS uninstaller may not exist → registry `UninstallString` fallback
   (`opencode-desktop.exe --uninstall` + `/S`), and it leaves the uninstall registry key +
   Start Menu `.lnk` behind → we sweep both
+
+## vidagent wiring (R1–R4)
+- component id `opencode`; selected via lane-a or `--agents opencode`; CLI is checked
+  with `Bun.which("opencode")` + `opencode --version` and installed on demand.
+- config dir: `$XDG_CONFIG_HOME/opencode` else `~/.config/opencode`; skills live in
+  `<config dir>/skills` (`vidagent` skill at `<config dir>/skills/vidagent/` with
+  `.vidagent-skill.json` marker). `ensureAgentHome` creates the parent before cuthol setup.
+- skills: `cuthol setup --agent opencode --apply` installs the 10 cuthol skills; vidagent
+  copies the playbook skill itself. OpenCode has no writable MCP config for cuthol, so
+  vidagent's `config.ts` remains the sole owner of `mcp.servers.*` (cuthol, agentcut,
+  kinocut, yabbe) and only writes it when OpenCode is selected and present.
+- verified: `HOME=<temp>` wiring wrote skills + `mcp.servers` V2 shape idempotently; doctor
+  reports `opencode cli`, `opencode skills`, `opencode mcp` rows.

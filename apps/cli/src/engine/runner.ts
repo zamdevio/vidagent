@@ -4,6 +4,7 @@
 import { cmdLine, outLine, msg, askConfirm, isTTY, fmt } from "../ui";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { installEmbeddedExtension } from "./extensions";
 
 const NOISE = [
   /^npm warn install-scripts/i,
@@ -87,6 +88,9 @@ export async function runAction(
     case "cuthol-speech":
       cmdLine("cuthol setup --local-speech --engine parakeet --apply");
       break;
+    case "extension":
+      cmdLine(`install embedded extension ${a.pkg} -> ~/.cuthol/extensions/`);
+      break;
     default:
       return { ok: false, output: `unknown action: ${a.type}` };
   }
@@ -104,6 +108,11 @@ export async function runAction(
         : a.type === "docker-run" ? ["docker", "run", "-d", a.pkg!]
         : ["bash", "-c", ""]; // script handled below
 
+  if (a.type === "extension") {
+    const r = installEmbeddedExtension(a.pkg ?? "");
+    if (!r.ok) return { ok: false, output: r.error ?? "extension install failed" };
+    return { ok: true, output: r.output };
+  }
   if (a.type === "cuthol-speech") {
     const proc = Bun.spawn(["cuthol", "setup", "--local-speech", "--engine", "parakeet", "--apply"],
       { stdout: "pipe", stderr: "pipe", stdin: "ignore" });

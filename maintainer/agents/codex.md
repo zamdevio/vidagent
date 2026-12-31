@@ -51,3 +51,18 @@
   `apply_patch` in the tool list.
 - Re-run `vidagent wire codex` after changing upstreams or refreshing models to regenerate
   the catalog; the catalog file is rewritten only when its content changes.
+
+## Skills + MCP wiring (R1–R4)
+- `wire codex` / `install` ensure the CLI + `~/.codex`, run
+  `cuthol setup --agent codex --apply` (writes `[mcp_servers.cuthol]` + 10 cuthol skills),
+  seed the vidagent playbook skill under `~/.codex/skills/vidagent/`, and append a
+  distinct marked block `# >>> vidagent mcp servers >>>` with `[mcp_servers.agentcut]`,
+  `[mcp_servers.kinocut]` (+ `yabbe` if installed). Pure merge (`codexMcpMerge`):
+  idempotent, preserves user tables, skips names already defined outside our block to
+  avoid duplicate TOML tables, never owns cuthol. Backups under
+  `~/.config/vidagent/backups/`.
+- Verified live on codex-cli 0.180.0: `codex mcp list` shows browse/cuthol/agentcut/
+  kinocut/yabbe; `codex debug models` 147 Venice entries; `codex exec` PONG; daemon env
+  token matches env.sh after wire.
+- Upstream caveat: FreeAI serves `/chat/completions` only (404 HTML on `/v1/responses`),
+  so the Codex catalog lists the primary upstream even if the token allows FreeAI too.

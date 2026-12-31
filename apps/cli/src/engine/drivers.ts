@@ -285,6 +285,15 @@ function ensureCodexRootKeys(lines: string[], model?: string, catalogPath?: stri
     return true;
   });
   while (cleanedRoot.length && cleanedRoot[0].trim() === "") cleanedRoot.shift();
+  while (cleanedRoot.length && cleanedRoot[cleanedRoot.length - 1].trim() === "") cleanedRoot.pop();
+  // collapse runs of blank lines left behind by previous managed-key moves
+  const userRoot: string[] = [];
+  for (const line of cleanedRoot) {
+    if (line.trim() === "" && userRoot.length && userRoot[userRoot.length - 1]?.trim() === "") continue;
+    userRoot.push(line);
+  }
+  cleanedRoot.length = 0;
+  cleanedRoot.push(...userRoot);
 
   const root: string[] = [];
   if (model) root.push(`model = ${JSON.stringify(model)}`);

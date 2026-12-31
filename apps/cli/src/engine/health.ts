@@ -4,6 +4,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { embeddedExtensionState } from "./extensions";
 
 export interface Health {
   present: boolean;
@@ -45,6 +46,10 @@ function probeCmd(id: string, kind: string): string[] | null {
 }
 
 export function probeComponent(id: string, kind: string, container?: string): Health {
+  if (kind === "extension") {
+    const st = embeddedExtensionState(id);
+    return { present: st.present, healthy: st.healthy, detail: st.detail };
+  }
   // uvx and docker kinds probe their RUNTIME, not a binary on PATH
   if (kind === "uvx") {
     const uv = which("uv");

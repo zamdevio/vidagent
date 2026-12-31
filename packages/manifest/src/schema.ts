@@ -31,13 +31,11 @@ export const CoreComponent = BaseComponent.extend({
   verifyArgs: z.string().optional(),
   installers: z.array(InstallerSpec).optional(),
   pkg: z.string().optional(),
-  setupArgs: z.array(z.string()).optional(),
 });
 
 export const OptionalComponent = BaseComponent.extend({
-  kind: z.enum(["opencode", "speech", "npm", "uvx", "docker", "desktop", "ocproxy", "claudedriver", "codexdriver"]),
+  kind: z.enum(["opencode", "speech", "npm", "uvx", "docker", "desktop", "ocproxy", "claudedriver", "codexdriver", "extension"]),
   pkg: z.string().optional(),
-  setupArgs: z.array(z.string()).optional(),
   verify: VerifySpec.optional(),
   image: z.string().optional(),
   container: z.string().optional(),
@@ -57,7 +55,7 @@ export const AppItem = z.object({
   label: z.string().min(1),
   kind: z.enum([
     "occli", "nsis", "npm-uninstall", "uv-cache", "paths",
-    "docker-remove", "winget-uninstall", "uv-remove", "ocproxy", "claudedriver", "codexdriver",
+    "docker-remove", "winget-uninstall", "uv-remove", "ocproxy", "claudedriver", "codexdriver", "extension",
   ]),
   pkg: z.string().optional(),
   checkCmd: z.string().optional(),

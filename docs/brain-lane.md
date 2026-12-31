@@ -33,9 +33,10 @@ Those servers don't think — an **AI agent client** drives them. You need exact
 in** — test vidagent's whole workflow without paying anything or configuring anything.
 Native **opencode-go** support too, if you later take their $10/mo plan.
 
-- Setup: tick **"OpenCode CLI"** (it's the pre-checked default)
-- vidagent wires every MCP server into its config — you just open OpenCode and talk
-- MCP servers appear in its tools roster automatically
+- Setup: tick **"OpenCode CLI"** (it's the pre-checked default), or `vidagent install --lane a` / `--agents opencode`
+- vidagent installs OpenCode, wires every MCP server into its config, and seeds the cuthol
+  skills + vidagent playbook into its skills dir — you just open OpenCode and talk
+- Create a project with `vidagent new my-short` and paste the prompt from `README.md`
 
 **Pick A if:** you'll drive edits from OpenCode itself (most users).
 
@@ -47,14 +48,19 @@ Native **opencode-go** support too, if you later take their $10/mo plan.
 - any openai / anthropic / gemini-compatible provider
 - **client tokens** that hand those lanes to **Claude Code** and **Codex** — clients
   that normally can't touch OpenCode lanes at all (ocproxy translates the protocols)
+- All agents share the same free voiceover extension (`ext:tts-command`, edge-tts — free,
+  keyless, online) installed with every lane preset
 
-- Setup: tick **"ocproxy hub"** (+ the claude/codex drivers you want)
-- vidagent installs ocproxy, starts the service, wires OpenCode's config **and** the
-  driver env/config so Claude Code and Codex speak to your lane through ocproxy
+- Setup: `vidagent install --lane b-claude|b-codex|b-both` (or `--agents claude,codex`)
+- vidagent installs ocproxy + the chosen agent CLI(s), starts the hub, runs cuthol setup for
+  each agent (cuthol MCP + 10 skills), adds the vidagent playbook skill, registers
+  agentcut/kinocut (+ yabbe) MCP servers, and wires the provider env/model catalog
+- `vidagent new my-short` creates a project; use `vidagent claude` / `vidagent codex`
+  (zero-write launchers) or bare `claude` / `codex` after `vidagent wire ...`
 - Dashboard at `http://127.0.0.1:7410`: upstreams, tokens, live request view
 
-**Pick B if:** you want Claude Code or Codex to edit video too, or want one $10
-opencode-go plan powering every client you own.
+**Pick B if:** you want Claude Code or Codex to edit video directly (and/or in Studio
+chat), or want one $10 opencode-go plan powering every client you own.
 
 ## Can I run both?
 

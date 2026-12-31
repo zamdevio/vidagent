@@ -7,6 +7,7 @@ import { safetyOf } from "@vidagent/core";
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { extensionDir, extensionFilePaths, extensionForComponent } from "./extensions";
 
 export interface UninstallPart {
   actions: string[];
@@ -113,6 +114,20 @@ export function buildUninstallPlan(m: Manifest, selected: string[]): UninstallIt
           app.actions.push("npm uninstall -g @openai/codex");
         }
         break;
+      case "extension": {
+        const ext = extensionForComponent(e.id);
+        if (ext) {
+          const files = extensionFilePaths(ext).filter((p) => existsSync(p));
+          if (files.length) {
+            present = true;
+            app.paths = [extensionDir(ext)];
+            // only our embedded files are removed; extra user files keep the dir alive
+            for (const f of files) app.actions.push(`rm -f ${f}`);
+            app.actions.push(`rmdir ${extensionDir(ext)} 2>/dev/null || true`);
+          }
+        }
+        break;
+      }
       case "occli":
         if (which("opencode") || existsSync(expand("~/.local/bin/opencode"))) {
           present = true;

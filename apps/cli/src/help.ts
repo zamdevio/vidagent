@@ -23,6 +23,7 @@ export const COMMANDS: Record<string, CmdHelp> = {
     options: [
       ["--lane <preset>", "Brain lane preset: a | b-claude | b-codex | b-both (asks in TTY)"],
       ["--id <list>", "Explicit component ids (overrides --lane)"],
+      ["--agents <list>", "Agent CLIs to include: opencode, claude, codex (comma-separated)"],
       ["--yes", "Auto-continue on failures, no confirms"],
       ["--force", "Reinstall even when already healthy"],
       ["--dry-run", "Print the plan even with --yes"],
@@ -120,6 +121,48 @@ export const COMMANDS: Record<string, CmdHelp> = {
     examples: ["vidagent codex", 'vidagent codex exec --skip-git-repo-check "reply PONG"'],
     related: ["claude", "wire"],
   },
+  new: {
+    name: "new",
+    summary: "Create a ready-to-edit Cuthol project (template + script + voiceover defaults)",
+    usage: "vidagent new <name> [--style light|dark|blank] [--aspect 9:16|16:9|1:1|4:5] [--fps 30] [--title <text>] [--voice andrew] [--add-to <dir>] [--force]",
+    options: [
+      ["--style <name>", "light (default), dark, or blank"],
+      ["--aspect <ratio>", "9:16 (default), 16:9, 1:1, 4:5"],
+      ["--fps <n>", "Frame rate (default 30)"],
+      ["--title <text>", "Project title (default: name)"],
+      ["--voice <id>", "Default edge-tts alias/id (default andrew)"],
+      ["--add-to <dir>", "Create the project inside an existing directory"],
+      ["--force", "Reuse a non-empty directory / overwrite template files"],
+    ],
+    detail: [
+      "No network, no AI calls, never launches an agent.",
+      "Creates the Cuthol workspace, scaffolds compositions/main, writes the template",
+      "index.html + tools/synth_assets.py, sets the project TTS provider to",
+      "ext:tts-command, and writes SCRIPT.md / README.md with a paste-ready prompt.",
+    ],
+    examples: [
+      "vidagent new my-short",
+      "vidagent new launch --style dark --aspect 16:9 --voice ava",
+      "vidagent new promo --add-to existing-dir --force",
+    ],
+    related: ["install", "voice", "claude", "codex"],
+  },
+  voice: {
+    name: "voice",
+    summary: "List edge-tts voices (curated aliases + online full list)",
+    usage: "vidagent voice list [--lang <code>] [--json]",
+    options: [
+      ["--lang <code>", "Filter voices by locale prefix (en, en-GB, tr...)"],
+      ["--json", "Machine-readable output"],
+    ],
+    detail: [
+      "Curated aliases work offline (andrew, ava, aria, ana, brian, emma, guy, jenny, oliver, hollie).",
+      "When online, asks edge-tts for its full voice list via uv; degrades gracefully offline.",
+      "edge-tts is free and keyless but online (network required at synthesis).",
+    ],
+    examples: ["vidagent voice list", "vidagent voice list --lang tr --json"],
+    related: ["new", "install"],
+  },
   upgrade: {
     name: "upgrade",
     summary: "Check for a newer release; --apply installs it",
@@ -171,7 +214,7 @@ export const COMMANDS: Record<string, CmdHelp> = {
     summary: "Show help for all commands, or one command",
     usage: "vidagent help [command]",
     options: [],
-    detail: ["Aliases: i = install, uni = uninstall, up = upgrade, ver = version"],
+    detail: ["Aliases: i = install, uni = uninstall, up = upgrade, ver = version, n = new"],
     related: ["install", "wire", "config", "uninstall", "doctor", "upgrade"],
   },
 };
@@ -179,7 +222,7 @@ export const COMMANDS: Record<string, CmdHelp> = {
 const GH = "https://github.com/zamdevio/vidagent";
 
 const ALIASES: Record<string, string> = {
-  install: "i", uninstall: "uni", upgrade: "up", version: "ver",
+  install: "i", uninstall: "uni", upgrade: "up", version: "ver", new: "n",
 };
 
 export function helpIndex(): string {

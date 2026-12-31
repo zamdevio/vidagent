@@ -41,7 +41,7 @@ export function MANAGED_DIR(): string {
     case "win32":
       return join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "vidagent");
     default:
-      return process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config", "vidagent");
+      return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "vidagent");
   }
 }
 
@@ -205,6 +205,20 @@ export function mcpSpecsFor(
       },
     });
   return specs;
+}
+
+export type McpClient = "opencode" | "claude" | "codex";
+
+/** Per-client MCP specs: OpenCode owns cuthol too; Claude/Codex get cuthol
+ * from `cuthol setup --agent`, so vidagent only registers agentcut/kinocut/yabbe. */
+export function mcpSpecFor(
+  client: McpClient,
+  selected: Set<string>,
+  platform: string
+): Array<{ id: string; entry: McpServerEntry }> {
+  const specs = mcpSpecsFor(selected, platform);
+  if (client === "opencode") return specs;
+  return specs.filter((s) => s.id !== "cuthol");
 }
 
 /**

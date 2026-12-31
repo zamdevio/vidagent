@@ -156,6 +156,13 @@ describe("driver wiring (lane B)", () => {
     expect(JSON.parse(claudeSettingsMerge(prefixed, entries, "Venice").content).model).toBe("gemini-4-carbon");
   });
 
+  test("codex merge: no blank-line growth on repeated rewires", () => {
+    const existing = 'model = "Venice/m"\nmodel_provider = "ocproxy"\nmodel_catalog_json = "/p/c.json"\n\n\n[mcp_servers.browse]\ncommand = "browse"\n';
+    const once = codexMerge(existing, 7410, "Venice/m", "/p/c.json");
+    const twice = codexMerge(once, 7410, "Venice/m", "/p/c.json");
+    expect(twice).toBe(once);
+  });
+
   test("codex merge: removes reasoning none that breaks providers like Venice", () => {
     const existing = 'model = "Venice/gemini-4-carbon"\nmodel_provider = "ocproxy"\nmodel_reasoning_effort = "none"\n\n[tui]\nfoo = true';
     const out = codexMerge(existing, 7410, "Venice/gemini-4-carbon");

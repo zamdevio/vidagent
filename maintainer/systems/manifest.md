@@ -18,7 +18,7 @@ config writer, doctor, uninstaller. Adding a component = one entry (plus a `kind
 | `kind` | all | dispatch key (see below) |
 | `installers` | tool | ordered fallback list: `winget` / `choco` / `uvscript` / `ffmpegzip` |
 | `verifyArgs` / `verify` | tool/npm/uvx | post-install health probe |
-| `pkg` + `setupArgs` | npm | npm package + post-install command (e.g. cuthol setup) |
+| `pkg` | npm/extension | npm package name (or embedded extension component id) |
 | `mcp` | core/optional | `{ command, env }` written into `mcp.servers.<id>`; `<cutholBin>` placeholder resolves to node+absolute path |
 | `default` | optional | pre-checked in the chooser |
 | `checkCmd` | apps/data | presence probe for the uninstall picker |
@@ -31,8 +31,26 @@ config writer, doctor, uninstaller. Adding a component = one entry (plus a `kind
 | `procMatch` / `dir` | nsis | process-kill pattern + leftover dir sweep |
 
 ## Kinds
-Setup: `tool` `npm` `opencode` `uvx` `docker` `desktop` `speech` `ocproxy` `claudedriver` `codexdriver`
-Uninstall: `occli` `nsis` `npm-uninstall` `uv-cache` `paths` `docker-remove` `winget-uninstall` `uv-remove` `ocproxy` `claudedriver` `codexdriver`
+Setup: `tool` `npm` `opencode` `uvx` `docker` `desktop` `speech` `ocproxy` `claudedriver` `codexdriver` `extension`
+Uninstall: `occli` `nsis` `npm-uninstall` `uv-cache` `paths` `docker-remove` `winget-uninstall` `uv-remove` `ocproxy` `claudedriver` `codexdriver` `extension`
+
+### `extension` kind (`tts` component)
+- `tts` embeds the 4-file edge-tts provider under `packages/extensions/tts-command/`
+  into the CLI bundle (`apps/cli/src/assets.ts` text imports); install writes
+  `~/.cuthol/extensions/tts-command/` with file-set comparison, health validates the
+  files + manifest, doctor shows state, uninstall removes only the 4 managed files and
+  the folder if empty (`rmdir` only succeeds on an empty dir). Included in every lane
+  preset; the provider uses `uv run --no-project --with edge-tts python ...`
+  (free/keyless/online). The project default provider is set by `vidagent new` via
+  `cuthol speech providers --tts ext:tts-command`.
+
+### `setupArgs` removed (decision)
+The dead manifest `setupArgs` field was removed from `components.json` and the zod
+schema. vidagent calls `cuthol setup --agent <opencode|claude-code|codex> --apply`
+itself in `engine/agent-setup.ts` so agent selection, home-dir creation, backups and
+failure handling are controlled per agent. cuthol owns its own MCP entry; vidagent owns
+agentcut/kinocut/yabbe. Driver labels now read "AI agent for direct editing + agentcut
+Studio chat" (not Studio-only).
 
 ## Invariants
 - `paths` arrays must be PSD1-safe: `~` prefix (no `$env:` in PSD1) — expanded via `Expand-Home`

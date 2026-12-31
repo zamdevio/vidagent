@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{WIDTH}}, height={{HEIGHT}}" />
+    <title>{{TITLE}}</title>
+    <script src="assets/gsap.min.js"></script>
+    <script src="assets/cuthol-data.js"></script>
+    <script src="assets/cuthol-runtime.js"></script>
+    <style>
+      :root {
+        --stage-w: {{WIDTH}}px;
+        --stage-h: {{HEIGHT}}px;
+        --u: min(var(--stage-w), var(--stage-h));
+        --paper: #F3EDE2;
+        --ink: #17130F;
+        --muted: #6E6358;
+        --accent: #E4572E;
+        --line: rgba(23, 19, 15, 0.16);
+      }
+      html, body { margin: 0; background: transparent; }
+      #root {
+        position: relative;
+        width: var(--stage-w);
+        height: var(--stage-h);
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 82% 12%, rgba(228,87,46,0.10), transparent 34%),
+          linear-gradient(135deg, #F7F1E7 0%, var(--paper) 55%, #EBE1D2 100%);
+        color: var(--ink);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      .clip { position: absolute; inset: 0; }
+      .grain {
+        position: absolute; inset: 0; pointer-events: none; opacity: .35;
+        background-image: repeating-linear-gradient(0deg, rgba(23,19,15,.025) 0 1px, transparent 1px 4px);
+      }
+      .frame {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .08);
+      }
+      .masthead {
+        display: flex; align-items: center; justify-content: space-between;
+        border-bottom: 1px solid var(--line); padding-bottom: calc(var(--u) * .022);
+        font-size: calc(var(--u) * .022); letter-spacing: .16em; text-transform: uppercase;
+        color: var(--muted);
+      }
+      .masthead strong { color: var(--ink); font-weight: 700; }
+      .kicker {
+        position: absolute; left: calc(var(--u) * .07); top: calc(var(--u) * .155);
+        display: flex; align-items: center; gap: calc(var(--u) * .018);
+        font-size: calc(var(--u) * .028); font-weight: 700; letter-spacing: .14em;
+        text-transform: uppercase; color: var(--accent);
+      }
+      .kicker .num {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: calc(var(--u) * .06); height: calc(var(--u) * .06);
+        border: 1px solid var(--accent); border-radius: 999px; font-size: calc(var(--u) * .024);
+      }
+      #rule {
+        position: absolute; left: calc(var(--u) * .07); top: calc(var(--u) * .235);
+        width: calc(var(--u) * .22); height: calc(var(--u) * .008);
+        background: var(--accent); transform-origin: left center;
+      }
+      #title {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .265);
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: calc(var(--u) * .105); line-height: .98; letter-spacing: -.035em;
+        font-weight: 700; max-width: 88%;
+      }
+      #title em { color: var(--accent); font-style: italic; }
+      #subtitle {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .49);
+        font-size: calc(var(--u) * .03); line-height: 1.45; color: var(--muted); max-width: 78%;
+      }
+      .panels {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .59);
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--u) * .2), 1fr));
+        gap: calc(var(--u) * .026);
+      }
+      .panel {
+        position: relative; border: 1px solid var(--line); border-radius: calc(var(--u) * .022);
+        background: rgba(255,255,255,.55); padding: calc(var(--u) * .03);
+        min-height: calc(var(--u) * .17);
+        box-shadow: 0 calc(var(--u) * .02) calc(var(--u) * .06) rgba(23,19,15,.07);
+        overflow: hidden;
+      }
+      .panel::after {
+        content: ""; position: absolute; inset: 0;
+        background: linear-gradient(135deg, rgba(23,19,15,.04), transparent 55%);
+        pointer-events: none;
+      }
+      .panel .pnum { font-family: Georgia, serif; font-size: calc(var(--u) * .034); color: var(--accent); }
+      .panel .plabel { margin-top: calc(var(--u) * .012); font-weight: 700; font-size: calc(var(--u) * .026); }
+      .panel .pnote { margin-top: calc(var(--u) * .008); font-size: calc(var(--u) * .021); color: var(--muted); line-height: 1.35; }
+      #shot {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .80);
+        height: calc(var(--u) * .09);
+        border: 1px solid var(--line); border-radius: calc(var(--u) * .018);
+        background: linear-gradient(120deg, rgba(255,255,255,.65), rgba(228,87,46,.07));
+        display: flex; align-items: center; justify-content: center;
+        font-size: calc(var(--u) * .024); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+      }
+      #cap {
+        position: absolute; left: calc(var(--u) * .06); right: calc(var(--u) * .06);
+        bottom: calc(var(--u) * .055);
+        min-height: calc(var(--u) * .12);
+        display: flex; align-items: center; justify-content: center;
+        padding: calc(var(--u) * .022) calc(var(--u) * .032);
+        border-radius: calc(var(--u) * .02);
+        background: rgba(23,19,15,.92); color: #F7F1E7;
+        font-size: calc(var(--u) * .042); font-weight: 700; line-height: 1.25; text-align: center;
+        letter-spacing: -0.01em;
+        box-shadow: 0 calc(var(--u) * .02) calc(var(--u) * .05) rgba(23,19,15,.22);
+      }
+      #cap .w { display: inline-block; margin: 0 .08em; opacity: .45; }
+      #cap .w.said { opacity: .78; }
+      #cap .w.now { opacity: 1; color: var(--accent); transform: translateY(-1px); }
+      #kicker, #rule, #title, #subtitle, .panel, #shot { opacity: 0; }
+      .landscape #title { font-size: calc(var(--u) * .12); }
+      .landscape .panels { grid-template-columns: repeat(3, 1fr); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0"
+         data-width="{{WIDTH}}" data-height="{{HEIGHT}}" data-fps="{{FPS}}" data-duration="{{DURATION}}">
+      <section id="slot" class="clip" data-start="0" data-duration="{{DURATION}}">
+        <div class="grain"></div>
+        <div class="frame masthead"><strong>VIDAGENT</strong><span>LIGHT EDITORIAL</span><span>{{ASPECT}} · {{FPS}} FPS</span></div>
+        <div id="kicker" class="kicker"><span class="num">01</span><span>THE STORY</span></div>
+        <div id="rule"></div>
+        <h1 id="title">{{TITLE}}</h1>
+        <p id="subtitle">Free local video editing with AI agents. Replace these panels,
+          screenshots and numbers — every beat locks to the voiceover word timings.
+          Voice: {{VOICE}}.</p>
+        <div class="panels">
+          <div class="panel"><div class="pnum">01</div><div class="plabel">Hook</div><div class="pnote">Open with the tension. One line, one idea.</div></div>
+          <div class="panel"><div class="pnum">02</div><div class="plabel">Proof</div><div class="pnote">Real screenshots, framed and panned under the voice.</div></div>
+          <div class="panel"><div class="pnum">03</div><div class="plabel">Ask</div><div class="pnote">Land the point; end on the next action.</div></div>
+        </div>
+        <div id="shot">Your real screenshot / still goes here</div>
+        <div id="cap"><span id="cap-inner">Your script line appears here — word-locked karaoke captions.</span></div>
+      </section>
+    </div>
+    <script>
+      const C = window.__cuthol;
+      const tl = gsap.timeline({ paused: true });
+      document.getElementById("root").classList.toggle("landscape", C.width > C.height * 1.1);
+
+      // Words can arrive as {t0,t1,text} or {start,end,word}; expand phrases
+      // proportionally so karaoke highlights word-by-word.
+      function expandWords(raw) {
+        const out = [];
+        (raw || []).forEach((w) => {
+          const t0 = Number(w.t0 ?? w.start ?? (w.start_ms != null ? w.start_ms / 1000 : 0));
+          const t1 = Number(w.t1 ?? w.end ?? (w.end_ms != null ? w.end_ms / 1000 : t0 + 0.35));
+          const text = String(w.text ?? w.word ?? "").trim();
+          if (!text || !(t1 > t0)) return;
+          const parts = text.split(/\s+/).filter(Boolean);
+          if (parts.length === 1) { out.push({ t0, t1, text: parts[0] }); return; }
+          const total = parts.reduce((a, p) => a + p.length, 0) || 1;
+          let cur = t0, acc = 0;
+          for (const p of parts) {
+            const d = (t1 - t0) * (p.length / total);
+            out.push({ t0: cur, t1: cur + d, text: p });
+            cur += d; acc += p.length;
+          }
+        });
+        return out.sort((a, b) => a.t0 - b.t0);
+      }
+
+      function captionEngine(container, words) {
+        const placeholder = container.textContent;
+        if (!words.length) return () => {};
+        let lastStart = -1, spans = [];
+        return (t) => {
+          let active = words.findIndex((w) => t >= w.t0 && t < w.t1);
+          if (active === -1) {
+            for (let i = 0; i < words.length; i++) if (words[i].t0 <= t) active = i;
+          }
+          if (active < 0) active = 0;
+          let start = Math.max(0, active - 2);
+          const end = Math.min(words.length, start + 5);
+          if (words.length - end < 2) start = Math.max(0, words.length - 5);
+          if (start !== lastStart) {
+            lastStart = start;
+            container.textContent = "";
+            spans = [];
+            for (let i = start; i < end; i++) {
+              const s = document.createElement("span");
+              s.className = "w";
+              s.textContent = words[i].text;
+              container.appendChild(s);
+              spans.push(s);
+            }
+          }
+          for (let i = 0; i < spans.length; i++) {
+            const gi = start + i;
+            spans[i].className = "w" + (gi === active ? " now" : gi < active ? " said" : "");
+          }
+        };
+      }
+
+      const words = expandWords((C.data && C.data.words) || []);
+      const firstLock = words.length
+        ? C.word(words[0].text, { fallback: words[0].t0 })
+        : { start: 0.25, end: 0.6, found: false };
+
+      const reveal = Math.min(firstLock.start, Math.max(0, C.duration - 0.7));
+      tl.fromTo("#kicker", { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.45, ease: "power2.out" }, reveal);
+      tl.fromTo("#rule", { scaleX: 0 }, { scaleX: 1, transformOrigin: "left center", duration: 0.7, ease: "power3.out" }, reveal + 0.12);
+      tl.fromTo("#title", { opacity: 0, y: 42 }, { opacity: 1, y: 0, duration: 0.65, ease: "power3.out" }, reveal + 0.2);
+      tl.fromTo("#subtitle", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, reveal + 0.38);
+      tl.fromTo(".panel", { opacity: 0, y: 70 }, { opacity: 1, y: 0, stagger: 0.14, duration: 0.55, ease: "power3.out" }, reveal + 0.5);
+      tl.fromTo("#shot", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, reveal + 0.62);
+
+      const updateCaption = captionEngine(document.getElementById("cap-inner"), words);
+      C.drive(tl, (t) => {
+        updateCaption(t);
+        // gentle word-locked camera drift on the screenshot frame (transforms only)
+        gsap.set("#shot", { scale: 1 + 0.012 * Math.sin(t * 0.8) });
+      });
+
+      tl.set({}, {}, C.duration);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{WIDTH}}, height={{HEIGHT}}" />
+    <title>{{TITLE}}</title>
+    <script src="assets/gsap.min.js"></script>
+    <script src="assets/cuthol-data.js"></script>
+    <script src="assets/cuthol-runtime.js"></script>
+    <style>
+      :root {
+        --stage-w: {{WIDTH}}px;
+        --stage-h: {{HEIGHT}}px;
+        --u: min(var(--stage-w), var(--stage-h));
+        --bg: #080D18;
+        --panel: rgba(15, 23, 42, 0.82);
+        --line: rgba(148, 163, 184, 0.18);
+        --ink: #E6EDF7;
+        --muted: #8FA3BF;
+        --accent: #34D399;
+        --accent-2: #22D3EE;
+      }
+      html, body { margin: 0; background: transparent; }
+      #root {
+        position: relative;
+        width: var(--stage-w);
+        height: var(--stage-h);
+        overflow: hidden;
+        color: var(--ink);
+        font-family: monospace;
+        background:
+          radial-gradient(circle at 78% 18%, rgba(34,211,238,.14), transparent 34%),
+          radial-gradient(circle at 16% 84%, rgba(52,211,153,.10), transparent 38%),
+          linear-gradient(180deg, #070B14 0%, var(--bg) 100%);
+        --grid: calc(var(--u) * .055);
+      }
+      #root::before {
+        content: ""; position: absolute; inset: 0; opacity: .35;
+        background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+        background-size: var(--grid) var(--grid);
+      }
+      .clip { position: absolute; inset: 0; }
+      .topbar {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .075); display: flex; justify-content: space-between;
+        font-size: calc(var(--u) * .022); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+      }
+      .topbar b { color: var(--accent); font-weight: 700; }
+      .kicker {
+        position: absolute; left: calc(var(--u) * .07); top: calc(var(--u) * .15);
+        color: var(--accent-2); font-size: calc(var(--u) * .026); letter-spacing: .16em; text-transform: uppercase;
+      }
+      #title {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .195);
+        font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+        font-size: calc(var(--u) * .082); line-height: 1.02; letter-spacing: -.03em; font-weight: 800;
+      }
+      #title span { color: var(--accent); }
+      .hero {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .37);
+        border: 1px solid var(--line); border-radius: calc(var(--u) * .028);
+        background: var(--panel); padding: calc(var(--u) * .035);
+        box-shadow: 0 calc(var(--u) * .04) calc(var(--u) * .1) rgba(0,0,0,.45);
+      }
+      .hero-label { font-size: calc(var(--u) * .022); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+      .hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(var(--u) * .03); margin-top: calc(var(--u) * .012); }
+      #count { font-size: calc(var(--u) * .19); line-height: .9; font-weight: 800; letter-spacing: -.06em; color: var(--accent); }
+      .hero-note { font-size: calc(var(--u) * .024); line-height: 1.45; color: var(--muted); max-width: 46%; text-align: right; }
+      .chips {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .64);
+        display: flex; flex-wrap: wrap; gap: calc(var(--u) * .016);
+      }
+      .chip {
+        position: relative; border: 1px solid var(--line); border-radius: 999px;
+        padding: calc(var(--u) * .014) calc(var(--u) * .024);
+        font-size: calc(var(--u) * .022); color: var(--ink); background: rgba(15,23,42,.72);
+      }
+      .chip.on { border-color: var(--accent); color: var(--accent); }
+      .term {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .73);
+        border: 1px solid var(--line); border-radius: calc(var(--u) * .022);
+        background: rgba(2, 6, 15, 0.86); padding: calc(var(--u) * .026);
+        font-size: calc(var(--u) * .024); line-height: 1.55; color: #B8C7DD;
+      }
+      .term .prompt { color: var(--accent); }
+      .term .line { opacity: .9; }
+      #bar {
+        position: absolute; left: calc(var(--u) * .07); right: calc(var(--u) * .07);
+        top: calc(var(--u) * .89); height: calc(var(--u) * .006);
+        border-radius: 999px; background: rgba(148,163,184,.18); overflow: hidden;
+      }
+      #bar-fill { position: absolute; inset: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transform-origin: left center; }
+      #cap {
+        position: absolute; left: calc(var(--u) * .06); right: calc(var(--u) * .06);
+        bottom: calc(var(--u) * .05);
+        min-height: calc(var(--u) * .105);
+        display: flex; align-items: center; justify-content: center;
+        padding: calc(var(--u) * .02) calc(var(--u) * .03);
+        border: 1px solid var(--line); border-radius: calc(var(--u) * .02);
+        background: rgba(8, 13, 24, .92);
+        font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+        font-size: calc(var(--u) * .04); font-weight: 700; line-height: 1.25; text-align: center;
+        color: var(--ink);
+      }
+      #cap .w { display: inline-block; margin: 0 .1em; opacity: .35; }
+      #cap .w.said { opacity: .7; }
+      #cap .w.now { opacity: 1; color: var(--accent); }
+      #kicker, #title, .hero, .chip, .term, #bar { opacity: 0; }
+      .landscape .hero { top: calc(var(--u) * .34); }
+      .landscape #count { font-size: calc(var(--u) * .16); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0"
+         data-width="{{WIDTH}}" data-height="{{HEIGHT}}" data-fps="{{FPS}}" data-duration="{{DURATION}}">
+      <section id="slot" class="clip" data-start="0" data-duration="{{DURATION}}">
+        <div class="topbar"><span><b>VIDAGENT</b> / DARK DATAVIZ</span><span>{{ASPECT}} · {{FPS}} FPS</span></div>
+        <div id="kicker" class="kicker">// data explainer</div>
+        <h1 id="title">{{TITLE}} <span>in motion.</span></h1>
+        <div class="hero">
+          <div class="hero-label">Hero metric (edit me)</div>
+          <div class="hero-row">
+            <div id="count">0</div>
+            <div class="hero-note">One number, one accent, one idea per beat. Lock it to the word the voice speaks.</div>
+          </div>
+        </div>
+        <div class="chips">
+          <span class="chip">SCRIPT</span><span class="chip">VOICE</span><span class="chip">SCENES</span>
+          <span class="chip">CAPTIONS</span><span class="chip">MIX</span><span class="chip">RENDER</span>
+        </div>
+        <div class="term">
+          <div class="line"><span class="prompt">$</span> vidagent doctor</div>
+          <div class="line"><span class="prompt">$</span> vidagent new my-short --style dark</div>
+          <div class="line"><span class="prompt">$</span> cuthol speech synthesize --voice {{VOICE}}</div>
+        </div>
+        <div id="bar"><div id="bar-fill"></div></div>
+        <div id="cap"><span id="cap-inner">Your script line appears here — word-locked karaoke captions.</span></div>
+      </section>
+    </div>
+    <script>
+      const C = window.__cuthol;
+      const tl = gsap.timeline({ paused: true });
+      document.getElementById("root").classList.toggle("landscape", C.width > C.height * 1.1);
+
+      function expandWords(raw) {
+        const out = [];
+        (raw || []).forEach((w) => {
+          const t0 = Number(w.t0 ?? w.start ?? (w.start_ms != null ? w.start_ms / 1000 : 0));
+          const t1 = Number(w.t1 ?? w.end ?? (w.end_ms != null ? w.end_ms / 1000 : t0 + 0.35));
+          const text = String(w.text ?? w.word ?? "").trim();
+          if (!text || !(t1 > t0)) return;
+          const parts = text.split(/\s+/).filter(Boolean);
+          if (parts.length === 1) { out.push({ t0, t1, text: parts[0] }); return; }
+          const total = parts.reduce((a, p) => a + p.length, 0) || 1;
+          let cur = t0;
+          for (const p of parts) {
+            const d = (t1 - t0) * (p.length / total);
+            out.push({ t0: cur, t1: cur + d, text: p });
+            cur += d;
+          }
+        });
+        return out.sort((a, b) => a.t0 - b.t0);
+      }
+
+      function captionEngine(container, words) {
+        if (!words.length) return () => {};
+        let lastStart = -1, spans = [];
+        return (t) => {
+          let active = words.findIndex((w) => t >= w.t0 && t < w.t1);
+          if (active === -1) for (let i = 0; i < words.length; i++) if (words[i].t0 <= t) active = i;
+          if (active < 0) active = 0;
+          let start = Math.max(0, active - 2);
+          const end = Math.min(words.length, start + 5);
+          if (words.length - end < 2) start = Math.max(0, words.length - 5);
+          if (start !== lastStart) {
+            lastStart = start;
+            container.textContent = "";
+            spans = [];
+            for (let i = start; i < end; i++) {
+              const s = document.createElement("span");
+              s.className = "w";
+              s.textContent = words[i].text;
+              container.appendChild(s);
+              spans.push(s);
+            }
+          }
+          for (let i = 0; i < spans.length; i++) {
+            const gi = start + i;
+            spans[i].className = "w" + (gi === active ? " now" : gi < active ? " said" : "");
+          }
+        };
+      }
+
+      const words = expandWords((C.data && C.data.words) || []);
+      const firstLock = words.length
+        ? C.word(words[0].text, { fallback: words[0].t0 })
+        : { start: 0.2, end: 0.54, found: false };
+      // For a spoken number, use: C.word("ninety", { after: firstLock.start, fallback: 1.0 })
+      const reveal = Math.min(firstLock.start, Math.max(0, C.duration - 0.75));
+
+      tl.fromTo("#kicker", { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.35, ease: "power2.out" }, reveal);
+      tl.fromTo("#title", { opacity: 0, y: 32 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, reveal + 0.12);
+      tl.fromTo(".hero", { opacity: 0, y: 48, scale: .96 }, { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: "power3.out" }, reveal + 0.22);
+      tl.fromTo(".chip", { opacity: 0, scale: .75 }, { opacity: 1, scale: 1, stagger: 0.07, duration: 0.25, ease: "back.out(1.6)" }, reveal + 0.42);
+      tl.fromTo(".term", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }, reveal + 0.56);
+      tl.fromTo("#bar", { opacity: 0 }, { opacity: 1, duration: 0.3 }, reveal + 0.68);
+
+      C.value(tl, { from: 0, to: 100, at: reveal + 0.32, duration: 0.85, ease: "power2.out" }, (v) => {
+        document.getElementById("count").textContent = String(Math.round(v));
+      });
+
+      const updateCaption = captionEngine(document.getElementById("cap-inner"), words);
+      C.drive(tl, (t) => {
+        updateCaption(t);
+        const p = C.duration > 0 ? Math.max(0, Math.min(1, t / C.duration)) : 0;
+        gsap.set("#bar-fill", { scaleX: p });
+        const pulse = 1 + 0.01 * Math.sin(t * 1.6);
+        gsap.set("#count", { scale: pulse });
+      });
+
+      tl.set({}, {}, C.duration);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

@@ -44,3 +44,11 @@ Live testing showed three failure modes that hurt strangers too:
   token matches env.sh after wire; stale daemon token reproduced 401 before fix.
 - FreeAI caveat: `/v1/chat/completions` and `/anthropic/v1/messages` work; `/v1/responses`
   returns 404 HTML — needs ocproxy Responses→chat translation for Codex+FreeAI later.
+
+## Cross-note after turnkey-setup R1–R4
+`wire claude|codex` now also ensures the agent CLI, runs `cuthol setup --agent ...`,
+seeds the vidagent playbook skill, and registers agentcut/kinocut(+yabbe) MCP entries
+(Claude via `claude mcp add --scope user`, Codex via marked TOML block). `vidagent
+claude|codex` launchers stay **zero-write** to `~/.claude` / `~/.codex` (managed
+session settings / `-c` overrides only). `install` gates OpenCode config writes on
+OpenCode being selected/present and accepts `--agents opencode|claude|codex`.

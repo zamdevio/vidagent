@@ -2,7 +2,7 @@
 // Default: apps only (user data kept). TTY shows a multiselect picker with
 // app and data as separate choices. --delete-all includes data without asking.
 // --data <path> adds extra user paths to consider.
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildUninstallPlan, type UninstallItem } from "../engine/uninstall";
@@ -40,6 +40,15 @@ function sh(line: string): { ok: boolean; out: string } {
       try { rmSync(expand(raw), { force: true }); } catch (e) { errs.push(String(e)); }
     }
     return { ok: errs.length === 0, out: errs.join("\n") };
+  }
+
+  if (core.startsWith("rmdir ")) {
+    try {
+      rmdirSync(expand(core.slice(6).trim()));
+    } catch {
+      /* not empty or already gone - keep user files */
+    }
+    return { ok: true, out: "" };
   }
 
   const known = /^(ocproxy|npm|uv|docker)\s/.test(core);

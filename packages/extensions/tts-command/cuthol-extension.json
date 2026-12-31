@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "name": "tts-command",
+  "version": "1.1.0",
+  "description": "edge-tts bridge: Microsoft neural voices with per-word timing, via the generic tts-command provider contract (runs with uv --with edge-tts; free, keyless, online).",
+  "network": true,
+  "providers": {
+    "tts": {
+      "description": "edge-tts (en-US-AndrewMultilingualNeural default). Aliases: andrew, ava, aria, ana, brian, emma, guy, jenny, oliver, hollie \u2014 or any full edge-tts voice id.",
+      "script": "edge-tts-provider.js",
+      "config": {}
+    }
+  }
+}

@@ -12,7 +12,10 @@ import { detectPM, isLockError, lockHint } from "../engine/pm";
 import { pickLane, presetComponents } from "./lane";
 import { laneById } from "@vidagent/core";
 import { section, row, footer, msg, askConfirm, isTTY, fmt } from "../ui";
+import { existsSync, readFileSync } from "node:fs";
 import { VERSION } from "../version";
+import { AGENTS, parseAgentList, componentsForAgents, defaultComponentsForAgents, agentIdsFromComponents, ensureAgent, probeAgent } from "../engine/agents";
+import { wireAgent } from "../engine/agent-setup";
 
 export interface InstallFlags {
   yes?: boolean;
@@ -20,6 +23,7 @@ export interface InstallFlags {
   force?: boolean;
   lane?: string;
   selected?: string[];
+  agents?: string[];
 }
 
 export async function installCommand(flags: InstallFlags): Promise<void> {
@@ -42,6 +46,17 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
     selected = presetComponents(preset);
     chosenLane = flags.lane;
   }
+  const agentSel = parseAgentList(flags.agents);
+  if (agentSel.invalid.length) {
+    msg.fail(`unknown agent '${agentSel.invalid.join(", ")}' - use opencode|claude|codex`);
+    return;
+  }
+  if (agentSel.agents.length) {
+    const extra = componentsForAgents(agentSel.agents);
+    if (!selected?.length) selected = defaultComponentsForAgents(agentSel.agents);
+    else selected = [...new Set([...selected, ...extra])];
+  }
+  const hasSelection = Boolean(selected && selected.length);
   if (!selected?.length && isTTY()) {
     const preset = await pickLane();
     if (preset) {
@@ -168,22 +183,59 @@ export async function installCommand(flags: InstallFlags): Promise<void> {
   if (failed.length) msg.warn(`failed: ${failed.map((f) => f.id).join(", ")} — re-run to retry (healthy steps skip)`);
   else msg.ok(`all ${plan.steps.length} steps completed`);
 
-  // MCP wiring: write the editing servers into the OpenCode config (lane A and B share it).
-  // Rule: wire every MCP-capable component that SUCCEEDED (skip = already installed and
-  // healthy - it still needs wiring). Failed components are excluded.
+  // Ensure selected agent homes exist (R1) and gate OpenCode config writes on
+  // OpenCode actually being selected + present (lane B must not touch it).
+  const selectedIds = hasSelection ? selected! : plan.steps.map((s) => s.id);
+  const selectedAgentIds = agentIdsFromComponents(selectedIds);
+  for (const id of selectedAgentIds) {
+    if (failedSet.has(AGENTS[id].componentId)) continue;
+    const ensured = await ensureAgent(id, { yes: Boolean(flags.yes) });
+    if (!ensured.ok) msg.warn(`${id}: ${ensured.error ?? "not available"}`);
+  }
+
+  // Skills + MCP for every selected agent CLI (cuthol owns its own entry;
+  // vidagent owns agentcut/kinocut/yabbe; OpenCode MCP config stays below).
+  const wantsOpencode = hasSelection ? selectedIds.includes("opencode") : true;
   const succeededIds = plan.steps.filter((s) => !failedSet.has(s.id)).map((s) => s.id);
   if (!succeededIds.includes("cuthol")) succeededIds.push("cuthol"); // core: always wired
-  const mcpSpecs = mcpSpecsFor(new Set(succeededIds), platform);
-  if (mcpSpecs.length) {
-    const cfgPath = (await import("../engine/config")).OPENCODE_CONFIG_PATH();
-    const bak = backupUserFile(cfgPath);
-    if (bak.saved) row("ok", "backup", bak.path ?? "");
-    else msg.info(`backup skipped: ${bak.reason}`);
-    const cfg = readConfig();
-    wireMcpServers(cfg, mcpSpecs);
-    const w = writeUserConfigSafely(cfg);
-    row("ok", "mcp", `${mcpSpecs.map((s) => s.id).join(", ")} wired into OpenCode config`);
-    msg.info("start/restart OpenCode - the MCP tools appear in its roster");
+
+  for (const id of selectedAgentIds) {
+    if (failedSet.has(AGENTS[id].componentId)) continue;
+    if (!probeAgent(id).present) continue;
+    const res = wireAgent(id, { selected: new Set(succeededIds), platform });
+    row(res.ok ? "ok" : "fail", `${id} agent`, `${res.skills ?? ""}${res.skills && res.mcp ? " · " : ""}${res.mcp ?? ""}`);
+    if (res.backup) msg.info(`backup: ${res.backup}`);
+    for (const err of res.errors) msg.warn(`${id}: ${err}`);
+  }
+
+  // MCP wiring for OpenCode: only when OpenCode is selected/present.
+  // Rule: wire every MCP-capable component that SUCCEEDED (skip = already installed and
+  // healthy - it still needs wiring). Failed components are excluded.
+  if (!wantsOpencode) {
+    msg.info("OpenCode not selected — skipping OpenCode config");
+  } else if (!Bun.which("opencode")) {
+    msg.warn("OpenCode not found on PATH — skipping OpenCode config");
+  } else {
+    const mcpSpecs = mcpSpecsFor(new Set(succeededIds), platform);
+    if (mcpSpecs.length) {
+      const cfgPath = (await import("../engine/config")).OPENCODE_CONFIG_PATH();
+      const cfg = readConfig();
+      wireMcpServers(cfg, mcpSpecs);
+      const candidate = structuredClone(cfg);
+      candidate.$schema = candidate.$schema ?? "https://opencode.ai/config.json";
+      const preview = JSON.stringify(candidate, null, 2) + "\n";
+      const existing = existsSync(cfgPath) ? readFileSync(cfgPath, "utf8") : "";
+      if (existing === preview) {
+        row("skip", "mcp", `already wired: ${mcpSpecs.map((s) => s.id).join(", ")}`);
+      } else {
+        const bak = backupUserFile(cfgPath);
+        if (bak.saved) row("ok", "backup", bak.path ?? "");
+        else if (bak.reason) msg.info(`backup skipped: ${bak.reason}`);
+        writeUserConfigSafely(cfg);
+        row("ok", "mcp", `${mcpSpecs.map((s) => s.id).join(", ")} wired into OpenCode config`);
+        msg.info("start/restart OpenCode - the MCP tools appear in its roster");
+      }
+    }
   }
 
   // next-steps guidance per lane (so the user can continue right after install)

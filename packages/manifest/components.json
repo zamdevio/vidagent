@@ -54,12 +54,6 @@
     {
       "id": "cuthol",
       "kind": "npm",
-      "setupArgs": [
-        "setup",
-        "--agent",
-        "opencode",
-        "--apply"
-      ],
       "pkg": "cuthol",
       "label": "Cuthol",
       "mcp": {
@@ -86,6 +80,13 @@
       "label": "Local speech - parakeet transcription (no API key)",
       "id": "speech",
       "kind": "speech"
+    },
+    {
+      "label": "Voiceover \u2014 edge-tts neural voices (free, no key, online)",
+      "id": "tts",
+      "kind": "extension",
+      "default": true,
+      "note": "edge-tts is free and keyless but online at synthesis time; offline piper is parked post-release"
     },
     {
       "id": "agentcut",
@@ -157,12 +158,12 @@
       "note": "linux .deb/AppImage and mac dmg exist upstream; wired in a stage-2 slice"
     },
     {
-      "label": "Claude Code CLI driver - agentcut Studio chat via anthropic-format lanes",
+      "label": "Claude Code CLI \u2014 AI agent for direct editing + agentcut Studio chat",
       "id": "claudedriver",
       "kind": "claudedriver"
     },
     {
-      "label": "Codex CLI driver - agentcut Studio chat via openai-compatible lanes (freeai/ocproxy)",
+      "label": "Codex CLI \u2014 AI agent for direct editing + agentcut Studio chat",
       "id": "codexdriver",
       "kind": "codexdriver"
     }
@@ -225,6 +226,11 @@
       "kind": "paths"
     },
     {
+      "label": "Voiceover extension \u2014 edge-tts (managed files only)",
+      "id": "tts",
+      "kind": "extension"
+    },
+    {
       "label": "YABBE (Docker container + volume)",
       "volume": "yabbe-data",
       "id": "yabbe",
@@ -278,13 +284,13 @@
       ]
     },
     {
-      "label": "Claude Code CLI driver (agentcut Studio chat)",
+      "label": "Claude Code CLI",
       "id": "claudedriver",
       "checkCmd": "claude",
       "kind": "claudedriver"
     },
     {
-      "label": "Codex CLI driver (agentcut Studio chat)",
+      "label": "Codex CLI",
       "id": "codexdriver",
       "checkCmd": "codex",
       "kind": "codexdriver"
@@ -326,7 +332,8 @@
         "docker",
         "speech",
         "tool",
-        "paths"
+        "paths",
+        "extension"
       ],
       "linux": [
         "tool",
@@ -334,7 +341,8 @@
         "uvx",
         "docker",
         "speech",
-        "ocproxy"
+        "ocproxy",
+        "extension"
       ],
       "darwin": [
         "tool",
@@ -342,7 +350,8 @@
         "uvx",
         "docker",
         "speech",
-        "ocproxy"
+        "ocproxy",
+        "extension"
       ]
     },
     "lanes": {
