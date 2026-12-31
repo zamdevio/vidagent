@@ -9,13 +9,7 @@ import { section, row, footer, fmt, sym } from "../ui";
 import { VERSION } from "../version";
 
 function which(cmd: string): string | null {
-  try {
-    const r = Bun.spawnSync(["which", cmd], { stdout: "pipe", stderr: "pipe" });
-    const out = String(r.stdout).trim();
-    return r.exitCode === 0 && out ? out : null;
-  } catch {
-    return null;
-  }
+  return Bun.which(cmd);
 }
 
 function version(cmd: string, args = ["--version"]): string {

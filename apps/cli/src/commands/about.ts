@@ -64,8 +64,8 @@ export async function aboutCommand(): Promise<void> {
   console.log("");
 
   // lane state
-  const laneA = Bun.spawnSync(["which", "opencode"], { stdout: "pipe" }).exitCode === 0;
-  const laneB = Bun.spawnSync(["which", "ocproxy"], { stdout: "pipe" }).exitCode === 0;
+  const laneA = Boolean(Bun.which("opencode"));
+  const laneB = Boolean(Bun.which("ocproxy"));
   const laneLine = laneA && laneB ? "A + B (both active)" : laneA ? "A — OpenCode (active)" : laneB ? "B — ocproxy (active)" : "none — run 'vidagent install' to pick one";
   console.log(`  ${fmt.bold("brain lane:")} ${laneLine}`);
 

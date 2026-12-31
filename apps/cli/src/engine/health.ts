@@ -21,8 +21,7 @@ function run(cmd: string[]): { code: number; out: string } {
 }
 
 function which(cmd: string): string | null {
-  const r = run(["which", cmd]);
-  return r.code === 0 && r.out ? r.out.split("\n")[0] : null;
+  return Bun.which(cmd);
 }
 
 // health probe per component id/kind; ocproxy uses its `version` subcommand

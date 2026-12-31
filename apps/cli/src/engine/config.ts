@@ -4,7 +4,7 @@
 // Path per platform:
 //   linux/mac: ~/.config/opencode/opencode.json
 //   win32:     %USERPROFILE%\.config\opencode\opencode.json  (yes, .config on Windows too)
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, cpSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 
@@ -51,19 +51,18 @@ export function migrateManagedDir(): void {
   const target = MANAGED_DIR();
   if (process.platform === "linux" || !existsSync(legacy) || target === legacy) return;
   if (existsSync(target)) return; // already migrated / populated
-  const mkdir = Bun.spawnSync(["mkdir", "-p", target]);
-  if (mkdir.exitCode !== 0) return;
-  for (const name of ["config.json", "env.sh", "env.fish"]) {
-    const from = join(legacy, name);
-    if (existsSync(from)) Bun.spawnSync(["cp", from, join(target, name)]);
-  }
-  for (const d of ["backups"]) {
-    const from = join(legacy, d);
-    if (existsSync(from)) Bun.spawnSync(["cp", "-r", from, join(target, d)]);
-  }
-  // legacy dir renamed (not deleted) so nothing is lost silently
   try {
-    Bun.spawnSync(["mv", legacy, `${legacy}.migrated`]);
+    mkdirSync(target, { recursive: true });
+    for (const name of ["config.json", "env.sh", "env.fish"]) {
+      const from = join(legacy, name);
+      if (existsSync(from)) copyFileSync(from, join(target, name));
+    }
+    for (const d of ["backups"]) {
+      const from = join(legacy, d);
+      if (existsSync(from)) cpSync(from, join(target, d), { recursive: true });
+    }
+    // legacy dir renamed (not deleted) so nothing is lost silently
+    renameSync(legacy, `${legacy}.migrated`);
   } catch {}
 }
 

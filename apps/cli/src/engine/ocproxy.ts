@@ -22,7 +22,7 @@ export function oc(args: string[]): OcResult {
 }
 
 export function ocproxyInstalled(): boolean {
-  return Bun.spawnSync(["which", "ocproxy"], { stdout: "pipe" }).exitCode === 0;
+  return Boolean(Bun.which("ocproxy"));
 }
 
 export function serviceUp(): boolean {

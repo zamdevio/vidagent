@@ -6,7 +6,7 @@ import { isPortableKind } from "../../../../packages/manifest/src/index";
 export type Platform = "linux" | "darwin" | "win32";
 
 export interface PlanAction {
-  type: "npm-install" | "script" | "apt" | "brew" | "docker-run" | "note";
+  type: "npm-install" | "script" | "apt" | "brew" | "docker-run" | "winget" | "note";
   pkg?: string;
   url?: string;
   lines?: string[];
@@ -47,13 +47,19 @@ function aptOrBrew(platform: Platform, pkg: string): PlanAction {
 function coreInstaller(id: string, platform: Platform): PlanAction | null {
   switch (id) {
     case "node":
-      return platform === "darwin" ? { type: "brew", pkg: "node" } : { type: "apt", pkg: "nodejs" };
+      if (platform === "darwin") return { type: "brew", pkg: "node" };
+      if (platform === "win32") return { type: "winget", pkg: "OpenJS.NodeJS.LTS" };
+      return { type: "apt", pkg: "nodejs" };
     case "uv":
-      return { type: "script", url: "https://astral.sh/uv/install.sh" };
+      return { type: "script", url: platform === "win32" ? "https://astral.sh/uv/install.ps1" : "https://astral.sh/uv/install.sh" };
     case "ffmpeg":
-      return platform === "darwin" ? { type: "brew", pkg: "ffmpeg" } : { type: "apt", pkg: "ffmpeg" };
+      if (platform === "darwin") return { type: "brew", pkg: "ffmpeg" };
+      if (platform === "win32") return { type: "winget", pkg: "Gyan.FFmpeg" };
+      return { type: "apt", pkg: "ffmpeg" };
     case "opencode":
-      return { type: "script", url: "https://opencode.ai/install" };
+      return platform === "win32"
+        ? { type: "npm-install", pkg: "opencode-ai" }
+        : { type: "script", url: "https://opencode.ai/install" };
     default:
       return null;
   }
@@ -84,9 +90,11 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
   for (const id of allById.keys()) if (want(id)) chosen.add(id);
   const needsNode = [...chosen].some((id) => {
     const c = allById.get(id);
-    return c && (c.kind === "npm" || c.kind === "claudedriver" || c.kind === "codexdriver");
+    return c && (c.kind === "npm" || c.kind === "claudedriver" || c.kind === "codexdriver" ||
+      (c.kind === "opencode" && opts.platform === "win32"));
   });
   const needsUv = [...chosen].some((id) => allById.get(id)?.kind === "uvx");
+  if (needsNode) chosen.add("node"); // npm-based tools depend on node
   if (needsUv || explicit.size === 0) chosen.add("uv"); // uvx kinds depend on uv
 
   for (const id of chosen) {
@@ -113,7 +121,9 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
     } else {
       switch (c.kind) {
         case "opencode":
-          actions.push({ type: "script", url: "https://opencode.ai/install" });
+          actions.push(opts.platform === "win32"
+            ? { type: "npm-install", pkg: "opencode-ai" }
+            : { type: "script", url: "https://opencode.ai/install" });
           break;
         case "npm":
           actions.push({ type: "npm-install", pkg: c.pkg! });
@@ -126,7 +136,7 @@ export function buildInstallPlan(m: Manifest, opts: PlanOptions): InstallPlan {
         case "ocproxy":
           actions.push({
             type: "script",
-            url: "https://raw.githubusercontent.com/zamdevio/ocproxy/main/scripts/install.sh",
+            url: `https://raw.githubusercontent.com/zamdevio/ocproxy/main/scripts/${opts.platform === "win32" ? "install.ps1" : "install.sh"}`,
           });
           break;
         case "claudedriver":
@@ -172,7 +182,8 @@ export function planToText(plan: InstallPlan): string {
     lines.push(`  + ${s.id} (${s.kind})${tag}`);
     for (const a of s.actions) {
       if (a.type === "npm-install") lines.push(`      npm i -g ${a.pkg}`);
-      else if (a.type === "script") lines.push(`      curl -fsSL ${a.url} | bash`);
+      else if (a.type === "script") lines.push(a.url?.endsWith(".ps1") ? `      irm ${a.url} | iex` : `      curl -fsSL ${a.url} | bash`);
+      else if (a.type === "winget") lines.push(`      winget install --id ${a.pkg} -e`);
       else if (a.type === "apt") lines.push(`      sudo apt install -y ${a.pkg}`);
       else if (a.type === "brew") lines.push(`      brew install ${a.pkg}`);
       else if (a.type === "docker-run") lines.push(`      docker run ${a.pkg}`);

@@ -2,6 +2,8 @@
 // Streams output, filters noise (npm warn walls), shows progress for downloads,
 // and escalates failures to an interactive continue/stop prompt (unless --yes).
 import { cmdLine, outLine, msg, askConfirm, isTTY, fmt } from "../ui";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 const NOISE = [
   /^npm warn install-scripts/i,
@@ -71,8 +73,13 @@ export async function runAction(
     case "brew":
       cmdLine(`brew install ${a.pkg}`);
       break;
+    case "winget":
+      cmdLine(`winget install --id ${a.pkg} -e`);
+      break;
     case "script":
-      cmdLine(`curl -fsSL ${a.url!.split("/").slice(-1)[0]} | bash`);
+      cmdLine(a.url!.endsWith(".ps1")
+        ? `irm ${a.url!.split("/").slice(-1)[0]} | iex`
+        : `curl -fsSL ${a.url!.split("/").slice(-1)[0]} | bash`);
       break;
     case "docker-run":
       cmdLine(`docker run -d ${a.pkg}`);
@@ -93,6 +100,7 @@ export async function runAction(
         ? // -n = never prompt for password; TTY users get sudo's own prompt naturally
           ["sudo", "-n", "apt", "install", "-y", a.pkg!]
         : a.type === "brew" ? ["brew", "install", a.pkg!]
+        : a.type === "winget" ? ["winget", "install", "--id", a.pkg!, "-e", "--accept-package-agreements", "--accept-source-agreements", "--silent"]
         : a.type === "docker-run" ? ["docker", "run", "-d", a.pkg!]
         : ["bash", "-c", ""]; // script handled below
 
@@ -108,9 +116,13 @@ export async function runAction(
       const res = await fetch(url);
       if (!res.ok) return { ok: false, output: `download failed: HTTP ${res.status}` };
       const body = await res.text();
-      const tmp = `/tmp/vidagent-setup-${Date.now()}.sh`;
+      const isPs = url.endsWith(".ps1");
+      const tmp = join(tmpdir(), `vidagent-setup-${Date.now()}${isPs ? ".ps1" : ".sh"}`);
       await Bun.write(tmp, body);
-      const proc = Bun.spawn(["bash", tmp], { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+      const cmd = isPs
+        ? ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", tmp]
+        : ["bash", tmp];
+      const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
       const r = await streamProcess(proc);
       return { ok: r.code === 0, output: r.text };
     } catch (e) {

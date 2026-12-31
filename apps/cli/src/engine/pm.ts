@@ -9,13 +9,7 @@ export interface PM {
 }
 
 export function detectPM(): PM | null {
-  const has = (c: string) => {
-    try {
-      return Bun.spawnSync(["which", c], { stdout: "pipe" }).exitCode === 0;
-    } catch {
-      return false;
-    }
-  };
+  const has = (c: string) => Boolean(Bun.which(c));
   if (has("npm")) return { name: "npm", install: "npm install -g", args: ["npm", "install", "-g"] };
   if (has("pnpm")) return { name: "pnpm", install: "pnpm add -g", args: ["pnpm", "add", "global"] };
   if (has("yarn")) return { name: "yarn", install: "yarn global add", args: ["yarn", "global", "add"] };

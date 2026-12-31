@@ -2,7 +2,7 @@
 // Default: apps only (user data kept). TTY shows a multiselect picker with
 // app and data as separate choices. --delete-all includes data without asking.
 // --data <path> adds extra user paths to consider.
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { loadManifest } from "../../../../packages/manifest/src/index";
 import { buildUninstallPlan, type UninstallItem } from "../engine/uninstall";
@@ -21,6 +21,40 @@ function expand(p: string): string {
 }
 
 function sh(line: string): { ok: boolean; out: string } {
+  const trimmed = line.trim();
+  const optional = /\|\|\s*true\s*$/.test(trimmed);
+  const core = trimmed.replace(/\s*2>\/dev\/null\s*(\|\|\s*true)?\s*$/, "").trim();
+
+  // rm actions are executed with node fs (no shell, safe with spaces on win32)
+  if (core.startsWith("rm -rf ")) {
+    try {
+      rmSync(expand(core.slice(7).trim()), { recursive: true, force: true });
+      return { ok: true, out: "" };
+    } catch (e) {
+      return { ok: false, out: String(e) };
+    }
+  }
+  if (core.startsWith("rm -f ")) {
+    const errs: string[] = [];
+    for (const raw of core.slice(5).trim().split(/\s+/)) {
+      try { rmSync(expand(raw), { force: true }); } catch (e) { errs.push(String(e)); }
+    }
+    return { ok: errs.length === 0, out: errs.join("\n") };
+  }
+
+  const known = /^(ocproxy|npm|uv|docker)\s/.test(core);
+  if (known) {
+    try {
+      const ps = Bun.spawnSync(core.split(/\s+/), { stdout: "pipe", stderr: "pipe" });
+      const out = `${String(ps.stdout)}${String(ps.stderr)}`.trim();
+      const ok = (ps.exitCode ?? 1) === 0;
+      return { ok: ok || optional, out };
+    } catch (e) {
+      return { ok: optional, out: String(e) };
+    }
+  }
+
+  if (process.platform === "win32") return { ok: optional, out: `unsupported action on win32: ${line}` };
   const ps = Bun.spawnSync(["bash", "-c", line], { stdout: "pipe", stderr: "pipe" });
   const text = `${String(ps.stdout)}${String(ps.stderr)}`.trim();
   return { ok: (ps.exitCode ?? 1) === 0, out: text };

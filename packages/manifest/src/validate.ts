@@ -1,16 +1,12 @@
 // packages/manifest/src/validate.ts - load + validate components.json.
 // Returns the parsed manifest or exits with a readable error report.
-import { readFileSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import bundledManifest from "../components.json";
 import { ManifestSchema, type Manifest, isPortableKind } from "./schema";
 
-const PKG_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
-
+// The manifest is bundled into the single-file CLI binary at build time, so
+// standalone/compiled binaries work on every OS without a repo checkout.
 export function loadManifest(): Manifest {
-  const raw = JSON.parse(
-    readFileSync(join(PKG_DIR, "components.json"), "utf8")
-  );
+  const raw: unknown = bundledManifest;
   const result = ManifestSchema.safeParse(raw);
   if (!result.success) {
     const issues = result.error.issues

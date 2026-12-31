@@ -5,11 +5,10 @@
 import { row, msg, askConfirm, isTTY, fmt } from "../ui";
 
 function which(cmd: string): boolean {
-  try {
-    return Bun.spawnSync(["which", cmd], { stdout: "pipe" }).exitCode === 0;
-  } catch { return false; }
+  return Boolean(Bun.which(cmd));
 }
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import * as clack from "@clack/prompts";
 import { join } from "node:path";
 
@@ -57,9 +56,10 @@ export function daemonAlive(): boolean {
 
 // non-interactive ghcr login: token via --password-stdin (never on argv)
 export function dockerLoginGHCR(username: string, token: string): { ok: boolean; output: string } {
-  const p = Bun.spawnSync(["sh", "-c",
-    `printf %s ${JSON.stringify(token)} | docker login ghcr.io -u ${JSON.stringify(username)} --password-stdin`],
-    { stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawnSync(
+    ["docker", "login", "ghcr.io", "-u", username, "--password-stdin"],
+    { stdin: Buffer.from(token), stdout: "pipe", stderr: "pipe" }
+  );
   const out = `${String(p.stdout)}${String(p.stderr)}`.trim();
   return { ok: p.exitCode === 0, output: out };
 }
@@ -136,7 +136,7 @@ export async function dockerPullAndRun(
 export async function buildFromSource(
   repoUrl: string, imageTag: string
 ): Promise<{ ok: boolean; output: string }> {
-  const tmp = `/tmp/vidagent-build-${Date.now()}`;
+  const tmp = join(tmpdir(), `vidagent-build-${Date.now()}`);
   row("run", "clone", repoUrl.split("/").at(-1)?.replace(".git", "") ?? repoUrl);
   const clone = Bun.spawn(["git", "clone", "--depth", "1", repoUrl, tmp], { stdout: "pipe", stderr: "pipe" });
   await new Response(clone.stdout).text();

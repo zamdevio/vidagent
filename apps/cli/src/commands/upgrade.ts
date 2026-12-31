@@ -1,9 +1,10 @@
 // apps/cli/src/commands/upgrade.ts - ocproxy-style self-upgrade for the portable CLI.
 // Feed: GitHub tags API (decision 0003). Integrity: SHA256SUMS (phase 008).
 // Modes: check-only (exit 10 when newer) | apply (download, verify, swap binary).
-import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { section, row, msg, footer, fmt } from "../ui";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { VERSION } from "../version";
 
 const REPO = "zamdevio/vidagent";
@@ -126,7 +127,8 @@ export async function upgradeCommand(
   const url = `https://github.com/${REPO}/releases/download/v${latest}/${asset}`;
   row("run", "fetch", asset);
 
-  const tmpDir = `/tmp/vidagent-upgrade-${Date.now()}`;
+  const tmpDir = join(tmpdir(), `vidagent-upgrade-${Date.now()}`);
+  mkdirSync(tmpDir, { recursive: true });
   const archivePath = join(tmpDir, asset);
   await Bun.write(archivePath, await (await fetch(url)).arrayBuffer());
 
@@ -157,41 +159,95 @@ export async function upgradeCommand(
     row("warn", "verify", "could not fetch SHA256SUMS - skipped");
   }
 
-  // extract + locate the new binary
+  // extract + locate the new binary (cross-platform: no sh/unzip dependency)
   const extractDir = join(tmpDir, "x");
-  const exeName = triple === "windows-x64" ? "vidagent.exe" : "vidagent";
+  mkdirSync(extractDir, { recursive: true });
+  let extractOk = true;
+  let extractErr = "";
   if (asset.endsWith(".zip")) {
-    await Bun.$`unzip -q ${archivePath} -d ${extractDir}`.quiet();
+    if (process.platform === "win32") {
+      const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
+      const r = Bun.spawnSync(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+          `Expand-Archive -LiteralPath ${q(archivePath)} -DestinationPath ${q(extractDir)} -Force`],
+        { stdout: "pipe", stderr: "pipe" }
+      );
+      extractOk = r.exitCode === 0;
+      extractErr = `${String(r.stdout)}${String(r.stderr)}`.trim();
+    } else {
+      const r = Bun.spawnSync(["unzip", "-q", archivePath, "-d", extractDir], { stdout: "pipe", stderr: "pipe" });
+      extractOk = r.exitCode === 0;
+      extractErr = `${String(r.stdout)}${String(r.stderr)}`.trim();
+    }
   } else {
-    await Bun.$`tar -xzf ${archivePath} -C ${extractDir}`.quiet();
+    const r = Bun.spawnSync(["tar", "-xzf", archivePath, "-C", extractDir], { stdout: "pipe", stderr: "pipe" });
+    extractOk = r.exitCode === 0;
+    extractErr = `${String(r.stdout)}${String(r.stderr)}`.trim();
   }
-  const candidates = [
-    join(extractDir, exeName),
-    join(extractDir, `vidagent-${triple}`, exeName),
-  ];
+  if (!extractOk) {
+    row("fail", "extract", extractErr.split("\n").slice(-1)[0]?.slice(0, 72) || "extract failed");
+    rmSync(tmpDir, { recursive: true, force: true });
+    process.exit(1);
+  }
+  const exeNames = triple === "windows-x64" ? ["vidagent.exe", `vidagent-${triple}.exe`] : ["vidagent", `vidagent-${triple}`];
+  const candidates = exeNames.flatMap((name) => [join(extractDir, name), join(extractDir, `vidagent-${triple}`, name)]);
   const newBin = candidates.find((p) => existsSync(p));
   if (!newBin) {
     row("fail", "extract", `binary not found (looked: ${candidates.join(", ")})`);
+    rmSync(tmpDir, { recursive: true, force: true });
     process.exit(1);
   }
 
-  // swap: copy-over (rename onto running exe fails on linux; copy is safe)
+  // swap: copy-over (rename onto a running exe fails on linux; copy is safe).
+  // Windows cannot overwrite a running image: rename self -> .old, move new in,
+  // and best-effort remove .old (it unlocks once this process exits).
   const self = selfExePath();
   const tmpSwap = `${self}.new`;
   writeFileSync(tmpSwap, readFileSync(newBin));
-  try {
-    renameSync(tmpSwap, self);
-  } catch {
-    // rename across devices / running-binary quirks -> copy fallback
-    writeFileSync(self, readFileSync(newBin));
-    unlinkSync(tmpSwap);
+  let swapped = false;
+  if (process.platform === "win32") {
+    const old = `${self}.old`;
+    try { unlinkSync(old); } catch {}
+    try {
+      renameSync(self, old);
+      renameSync(tmpSwap, self);
+      swapped = true;
+      try { unlinkSync(old); } catch {}
+    } catch {
+      try {
+        writeFileSync(self, readFileSync(newBin));
+        unlinkSync(tmpSwap);
+        swapped = true;
+      } catch {}
+    }
+  } else {
+    try {
+      renameSync(tmpSwap, self);
+      swapped = true;
+    } catch {
+      try {
+        writeFileSync(self, readFileSync(newBin));
+        unlinkSync(tmpSwap);
+        swapped = true;
+      } catch {}
+    }
   }
-  // single version source: apps/cli/package.json (tag == package version, ocproxy model)
+  if (!swapped) {
+    row("fail", "swap", `could not replace ${self}`);
+    rmSync(tmpDir, { recursive: true, force: true });
+    process.exit(1);
+  }
+  // single version source: apps/cli/package.json (dev-checkout only; standalone
+  // binaries carry the version via --define and have no repo root)
   const pkgPath = join(root, "apps", "cli", "package.json");
-  const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
-  pkg.version = latest;
-  writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
-  await Bun.$`rm -rf ${tmpDir}`.quiet();
+  try {
+    if (existsSync(pkgPath)) {
+      const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+      pkg.version = latest;
+      writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+    }
+  } catch {}
+  rmSync(tmpDir, { recursive: true, force: true });
 
   row("ok", "swap", `${local} -> ${latest}`);
   footer([`${local} -> ${latest}`, fmt.dim("re-run 'vidagent version' to confirm")], performance.now() - t0);

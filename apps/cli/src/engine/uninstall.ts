@@ -28,12 +28,7 @@ function expand(p: string): string {
 }
 
 function which(cmd: string): boolean {
-  try {
-    const r = Bun.spawnSync(["which", cmd], { stdout: "pipe", stderr: "pipe" });
-    return r.exitCode === 0;
-  } catch {
-    return false;
-  }
+  return Boolean(Bun.which(cmd));
 }
 
 const EXISTING = (paths: string[]) => paths.map(expand).filter((p) => existsSync(p));
