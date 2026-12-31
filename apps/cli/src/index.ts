@@ -9,6 +9,7 @@ import { uninstallCommand } from "./commands/uninstall";
 import { upgradeCommand } from "./commands/upgrade";
 import { doctorCommand } from "./commands/doctor";
 import { wireCommand } from "./commands/wire";
+import { launchCommand } from "./commands/launch";
 import { configCommand } from "./commands/config";
 import { aboutCommand } from "./commands/about";
 import { helpIndex, helpFor } from "./help";
@@ -78,8 +79,10 @@ try {
     process.exit(0);
   }
 
-  // per-command -h/--help (alias-aware: i -h == install -h)
-  if (wantsHelp) {
+  // per-command -h/--help (alias-aware: i -h == install -h).
+  // Launch wrappers pass --help through unless it's the only arg.
+  const isLaunch = cmd === "claude" || cmd === "codex";
+  if (wantsHelp && (!isLaunch || args.length === 1)) {
     const resolved = ALIAS[cmd] ?? cmd;
     const text = helpFor(resolved);
     if (text) {
@@ -117,6 +120,12 @@ try {
       break;
     case "wire":
       await wireCommand(args);
+      break;
+    case "claude":
+      await launchCommand("claude", args);
+      break;
+    case "codex":
+      await launchCommand("codex", args);
       break;
     case "config":
       await configCommand(args);

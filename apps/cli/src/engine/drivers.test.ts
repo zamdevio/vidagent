@@ -1,6 +1,6 @@
 // apps/cli/src/engine/drivers.test.ts
 import { describe, test, expect } from "bun:test";
-import { claudeDriverPlan, codexDriverPlan, codexMerge, codexToml, codexModelCatalog, codexCatalogPath } from "./drivers";
+import { claudeDriverPlan, codexDriverPlan, codexMerge, codexToml, codexModelCatalog, codexCatalogPath, claudeModelPicker, claudeSettingsMerge, readCodexModelFrom } from "./drivers";
 
 describe("driver wiring (lane B)", () => {
   test("claude driver: anthropic env vars, gateway model discovery, token name", () => {
@@ -113,6 +113,59 @@ describe("driver wiring (lane B)", () => {
     const out = codexMerge('model_provider = "ocproxy"\n\n[tui]\nfoo = true', 7410, "Venice/m", "/tmp/c.json");
     expect(out).toContain('model_catalog_json = "/tmp/c.json"');
     expect(out).toContain('model = "Venice/m"');
+  });
+
+  test("claude modelPicker + settings merge: clears conflicts, preserves user keys", () => {
+    const entries = [
+      { id: "gemini-4-carbon", upstream: "Venice" },
+      { id: "auto/coding:free", upstream: "FreeAI" },
+    ];
+    const picker = claudeModelPicker(entries, "Venice");
+    expect(picker.replaceBuiltInOptions).toBe(true);
+    expect(picker.options.map((o) => o.model)).toEqual(["gemini-4-carbon", "auto/coding:free"]);
+    const existing = JSON.stringify({
+      theme: "dark",
+      model: "old-broken",
+      modelPicker: { options: [{ model: "old", label: "old" }], replaceBuiltInOptions: false },
+      env: {
+        ANTHROPIC_MODEL: "broken",
+        ANTHROPIC_BASE_URL: "http://old",
+        NO_PROXY: "127.0.0.1",
+      },
+    });
+    const merged = claudeSettingsMerge(existing, entries, "Venice");
+    const cfg = JSON.parse(merged.content);
+    expect(merged.changed).toBe(true);
+    expect(cfg.theme).toBe("dark");
+    expect(cfg.model).toBe("gemini-4-carbon");
+    expect(cfg.modelPicker.options.length).toBe(2);
+    expect(cfg.modelPicker.replaceBuiltInOptions).toBe(true);
+    expect(cfg.env).toEqual({ NO_PROXY: "127.0.0.1" });
+    // idempotent
+    expect(claudeSettingsMerge(merged.content, entries, "Venice").changed).toBe(false);
+  });
+
+  test("claude settings merge: keeps valid user model, maps prefixed slug", () => {
+    const entries = [
+      { id: "gemini-4-carbon", upstream: "Venice" },
+      { id: "auto/coding:free", upstream: "FreeAI" },
+    ];
+    const userModel = JSON.stringify({ model: "auto/coding:free" });
+    expect(JSON.parse(claudeSettingsMerge(userModel, entries, "Venice").content).model).toBe("auto/coding:free");
+    const prefixed = JSON.stringify({ model: "Venice/gemini-4-carbon" });
+    expect(JSON.parse(claudeSettingsMerge(prefixed, entries, "Venice").content).model).toBe("gemini-4-carbon");
+  });
+
+  test("codex merge: removes reasoning none that breaks providers like Venice", () => {
+    const existing = 'model = "Venice/gemini-4-carbon"\nmodel_provider = "ocproxy"\nmodel_reasoning_effort = "none"\n\n[tui]\nfoo = true';
+    const out = codexMerge(existing, 7410, "Venice/gemini-4-carbon");
+    expect(out).not.toContain('model_reasoning_effort = "none"');
+    expect(out).toContain('model = "Venice/gemini-4-carbon"');
+  });
+
+  test("readCodexModelFrom reads only root model before first table", () => {
+    expect(readCodexModelFrom('model = "Venice/gemini-4-carbon"\nmodel_provider = "ocproxy"\n[tui]\nmodel = "nope"')).toBe("Venice/gemini-4-carbon");
+    expect(readCodexModelFrom('[tui]\nmodel = "nope"')).toBe(null);
   });
 
   test("codex driver: env token + coherent notes", () => {

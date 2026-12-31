@@ -92,6 +92,14 @@ export function mintToken(name: string, upstreams: string | string[]): MintResul
   return { ok: false, error: r.text.split("\n").slice(-2).join(" | ").slice(0, 120) };
 }
 
+/** Update an existing token's providers in place, preserving its secret. */
+export function updateToken(name: string, upstreams: string | string[]): { ok: boolean; error?: string } {
+  const providers = (Array.isArray(upstreams) ? upstreams : [upstreams]).join(",");
+  const r = oc(["token", "update", name, "--providers", providers, "--json"]);
+  if (!r.ok) return { ok: false, error: r.text.split("\n").slice(-2).join(" | ").slice(0, 160) };
+  return { ok: true };
+}
+
 export function addUpstream(name: string, type: string, baseUrl: string, apiKey: string): { ok: boolean; error?: string } {
   if (enabledUpstreams().includes(name)) return { ok: true }; // idempotent
   const r = oc(["upstream", "add", name, "--type", type, "--base-url", baseUrl, "--api-key", apiKey]);

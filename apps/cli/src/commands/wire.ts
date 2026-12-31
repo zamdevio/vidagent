@@ -1,11 +1,12 @@
 // apps/cli/src/commands/wire.ts - lane-B driver wiring: mint ocproxy client tokens,
 // write driver env/config, persist env for terminals. `vidagent wire claude|codex`.
+import { existsSync, readFileSync } from "node:fs";
 import { readCodexBaseUrls } from "../engine/drivers";
 import { section, row, msg, footer, fmt, askConfirm, isTTY, askLine } from "../ui";
 import { VERSION } from "../version";
 import { setManagedEnv, activateShellEnv, ensureFishSource, readManaged } from "../engine/config";
 import * as ocx from "../engine/ocproxy";
-import { claudeDriverPlan, codexDriverPlan, codexConfigPath, codexModelCatalog, claudeSettingsConflicts, applyDriverFiles } from "../engine/drivers";
+import { claudeDriverPlan, codexDriverPlan, codexConfigPath, codexModelCatalog, claudeSettingsPath, claudeSettingsMerge, applyClaudeSettings, readCodexModel, applyDriverFiles } from "../engine/drivers";
 import { laneById } from "@vidagent/core";
 
 
@@ -93,58 +94,123 @@ export async function wireCommand(args: string[]): Promise<void> {
   }
   msg.info(`upstreams: ${upstreams.join(", ")}`);
 
-  // 3. mint client token (ocproxy generates the secret - shown once).
-  // Re-wiring: the old token's secret can't be recovered (hash-only), so offer
-  // remove + re-mint instead of failing.
+  // 3. token: reuse/update in place (keeps the secret valid for open sessions)
+  // unless --rotate is passed or the existing secret isn't stored locally.
   const tokenName = driver === "claude" ? "claude-studio" : "codex-studio";
-  let mint = ocx.mintToken(tokenName, upstreams);
-  if (!mint.ok && mint.exists) {
-    const redo = flagsYes || (isTTY() ? await askConfirm(`token '${tokenName}' exists - remove and re-mint?`) : true);
-    if (!redo) {
-      msg.info(`keeping existing token - nothing changed (re-run to re-mint)`);
-      return;
+  const rotate = args.includes("--rotate");
+  const managedBefore = readManaged().managedEnv ?? {};
+  const storedSecret = driver === "claude" ? managedBefore.ANTHROPIC_AUTH_TOKEN : managedBefore.OCPROXY_API_KEY;
+  let rotated = false;
+  let mint: ocx.MintResult;
+  if (ocx.tokenExists(tokenName)) {
+    if (!rotate && storedSecret) {
+      const up = ocx.updateToken(tokenName, upstreams);
+      if (!up.ok) {
+        msg.fail(`token update failed: ${up.error ?? "unknown error"}`);
+        return;
+      }
+      mint = { ok: true, secret: storedSecret };
+      row("ok", "token", `${tokenName} updated in place (${upstreams.join(", ")}) — secret unchanged`);
+    } else {
+      const redo = flagsYes || (isTTY() ? await askConfirm(`token '${tokenName}' exists - rotate (remove + re-mint)?`) : true);
+      if (!redo) {
+        msg.info(`keeping existing token - nothing changed`);
+        return;
+      }
+      if (!ocx.tokenRemove(tokenName)) {
+        msg.fail(`could not remove '${tokenName}'`);
+        return;
+      }
+      row("ok", "token", `${tokenName} removed`);
+      mint = ocx.mintToken(tokenName, upstreams);
+      rotated = true;
+      if (!mint.ok) {
+        msg.fail(mint.error ?? "token mint failed");
+        return;
+      }
+      row("ok", "token", `${tokenName} minted (rotated — existing sessions need a restart)`);
     }
-    if (!ocx.tokenRemove(tokenName)) {
-      msg.fail(`could not remove '${tokenName}'`);
-      return;
-    }
-    row("ok", "token", `${tokenName} removed`);
+  } else {
     mint = ocx.mintToken(tokenName, upstreams);
+    rotated = true;
     if (!mint.ok) {
       msg.fail(mint.error ?? "token mint failed");
       return;
     }
-  } else if (!mint.ok) {
-    msg.fail(mint.error ?? "token mint failed");
-    return;
+    row("ok", "token", `${tokenName} minted (shown once - saved to env/config now)`);
   }
-  row("ok", "token", `${tokenName} minted (shown once - saved to env/config now)`);
 
   const port = 7410;
   // 4. driver-specific wiring
   let env: Record<string, string>;
 
+  const primary = upstreams[0];
+
   if (driver === "claude") {
     const plan = claudeDriverPlan(port, mint.secret!);
     env = plan.env;
     applyDriverFiles(plan);
-    for (const c of claudeSettingsConflicts()) msg.warn(c);
-    if (claudeSettingsConflicts().length) {
-      msg.info("clean those keys (backup first) or run Claude with: vidagent claude (managed session)");
+    // Generate ~/.claude/settings.json modelPicker from the token's catalog
+    // (gateway discovery alone drops non-Anthropic model ids in /model).
+    const entries = await ocx.fetchProxyModels(port, mint.secret!);
+    if (entries.length) {
+      try {
+        const settingsPath = claudeSettingsPath();
+        const existing = existsSync(settingsPath) ? readFileSync(settingsPath, "utf8") : null;
+        const merged = claudeSettingsMerge(existing, entries, primary);
+        if (merged.changed) {
+          const applied = applyClaudeSettings(merged.content);
+          row("ok", "models", `${entries.length} model(s) -> claude /model picker`);
+          if (applied.backup) msg.info(`backup: ${applied.backup}`);
+        } else {
+          msg.info(`claude /model picker already in sync (${entries.length} models)`);
+        }
+      } catch (e) {
+        msg.warn(`could not update ~/.claude/settings.json: ${(e as Error).message}`);
+      }
+    } else {
+      msg.warn("could not read ocproxy model catalog - claude /model picker not updated");
     }
   } else {
-    const primary = upstreams[0];
-    const model = ocx.sampleModel(primary);
-    if (model) msg.info(`codex model: ${model}`);
-    const entries = await ocx.fetchProxyModels(port, mint.secret!);
-    if (!entries.length && model) entries.push({ id: model.slice(primary.length + 1), upstream: primary });
+    const allEntries = await ocx.fetchProxyModels(port, mint.secret!);
+    // Codex speaks /v1/responses; FreeAI (and other chat-only upstreams) 404 there,
+    // so the Codex catalog only lists the primary upstream's models while the
+    // token can still carry extra providers for Claude/other clients.
+    const entries = allEntries.filter((e) => (e.upstream || primary) === primary);
+    const existingModel = readCodexModel();
+    const slugs = new Set(entries.map((e) => `${e.upstream || primary}/${e.id}`));
+    const fallbackModel = ocx.sampleModel(primary) ??
+      (entries[0] ? `${entries[0].upstream || primary}/${entries[0].id}` : null);
+    const model = existingModel && slugs.has(existingModel) ? existingModel : fallbackModel;
+    if (!entries.length && model) entries.push({ id: model.slice(model.indexOf("/") + 1), upstream: primary });
     const catalog = entries.length ? codexModelCatalog(entries, primary) : undefined;
-    if (entries.length) msg.info(`codex /model catalog: ${entries.length} model(s) from ${upstreams.join(", ")}`);
+    if (model) msg.info(`codex model: ${model}`);
+    if (entries.length) {
+      const extra = upstreams.filter((u) => u !== primary);
+      msg.info(`codex /model catalog: ${entries.length} model(s) from ${primary}` +
+        (extra.length ? ` (token also allows ${extra.join(", ")}; FreeAI is chat-only for Codex)` : ""));
+    }
     const plan = codexDriverPlan(port, mint.secret!, model ?? undefined, catalog);
     env = plan.env;
     if (plan.files.length) applyDriverFiles(plan);
     for (const n of plan.notes) msg.info(n);
-    msg.info("if Codex is already open: restart it (or run 'codex app-server daemon restart') so /model reloads");
+
+    // Restart the managed Codex app-server daemon with the new env/catalog so
+    // open/new TUIs don't keep a stale token or bundled model picker.
+    if (Bun.which("codex") && (rotated || plan.files.length > 0)) {
+      const ver = Bun.spawnSync(["codex", "app-server", "daemon", "version"], { stdout: "pipe", stderr: "pipe" });
+      if (ver.exitCode === 0 && String(ver.stdout).includes('"status":"running"')) {
+        const restarted = Bun.spawnSync(["codex", "app-server", "daemon", "restart"], {
+          env: { ...process.env, ...env },
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        if (restarted.exitCode === 0) row("ok", "daemon", "codex app-server restarted with fresh token/catalog");
+        else msg.warn("codex daemon restart failed - run: codex app-server daemon restart");
+      } else {
+        msg.info("if Codex is already open: restart it so /model reloads");
+      }
+    }
   }
   setManagedEnv(env);
   const activation = activateShellEnv(readManaged().managedEnv ?? {}, { win32Setx: true });
