@@ -1,13 +1,14 @@
 // apps/cli/src/engine/drivers.test.ts
 import { describe, test, expect } from "bun:test";
-import { claudeDriverPlan, codexDriverPlan, codexMerge, codexToml } from "./drivers";
+import { claudeDriverPlan, codexDriverPlan, codexMerge, codexToml, codexModelCatalog, codexCatalogPath } from "./drivers";
 
 describe("driver wiring (lane B)", () => {
-  test("claude driver: anthropic env vars, token name", () => {
+  test("claude driver: anthropic env vars, gateway model discovery, token name", () => {
     const p = claudeDriverPlan(7410, "sec123");
     expect(p.tokenName).toBe("claude-studio");
-    expect(p.env.ANTHROPIC_BASE_URL).toBe("http://127.0.0.1:7410");
+    expect(p.env.ANTHROPIC_BASE_URL).toBe("http://127.0.0.1:7410/anthropic");
     expect(p.env.ANTHROPIC_AUTH_TOKEN).toBe("sec123");
+    expect(p.env.CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY).toBe("1");
     expect(p.files.length).toBe(0); // claude is env-only
   });
 
@@ -70,6 +71,37 @@ describe("driver wiring (lane B)", () => {
     expect(once).toContain('model_provider = "ocproxy"');
     expect(once).not.toContain('model_provider = "openai"');
     expect(once).toContain('model = "venice/gemini-4-carbon"');
+  });
+
+  test("codex model catalog: upstream-prefixed slugs, required fields, unique", () => {
+    const json = codexModelCatalog("Venice", ["gemini-4-carbon", "gemini-4-carbon", "gemini-4-argon"]);
+    const cat = JSON.parse(json) as { models: Array<Record<string, unknown>> };
+    expect(cat.models.length).toBe(2);
+    expect(cat.models[0].slug).toBe("Venice/gemini-4-carbon");
+    expect(cat.models[0].display_name).toBe("gemini-4-carbon");
+    expect(cat.models[0].visibility).toBe("list");
+    expect(cat.models[0].supported_in_api).toBe(true);
+    expect(cat.models[0].apply_patch_tool_type).toBe("freeform");
+    expect(cat.models[1].slug).toBe("Venice/gemini-4-argon");
+    expect(cat.models[1].priority).toBe(2);
+    expect(codexCatalogPath()).toContain("vidagent");
+    expect(codexCatalogPath()).toMatch(/codex-models\.json$/);
+  });
+
+  test("codex merge: model_catalog_json root key before first table", () => {
+    const existing = '[mcp_servers.browse]\ncommand = "browse"';
+    const out = codexMerge(existing, 7410, "Venice/gemini-4-carbon", "/home/u/.config/vidagent/codex-models.json");
+    expect(out.indexOf('model_catalog_json = "/home/u/.config/vidagent/codex-models.json"')).toBeGreaterThan(0);
+    expect(out.indexOf("model_catalog_json")).toBeLessThan(out.indexOf("[mcp_servers.browse]"));
+    // re-wiring with a new catalog path replaces the old line, idempotently
+    const out2 = codexMerge(out, 7410, "Venice/gemini-4-carbon", "/home/u/.config/vidagent/codex-models.json");
+    expect(out2).toBe(out);
+  });
+
+  test("codex merge: legacy model_provider-only root gets catalog added", () => {
+    const out = codexMerge('model_provider = "ocproxy"\n\n[tui]\nfoo = true', 7410, "Venice/m", "/tmp/c.json");
+    expect(out).toContain('model_catalog_json = "/tmp/c.json"');
+    expect(out).toContain('model = "Venice/m"');
   });
 
   test("codex driver: env token + coherent notes", () => {

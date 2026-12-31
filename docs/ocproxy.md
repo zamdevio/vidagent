@@ -49,14 +49,35 @@ including Claude Code or Codex, which normally can't touch the free lane.
 Mint a client token, then point the client at ocproxy:
 
 ```bash
-vidagent wire claude   # mints claude-studio token + writes ANTHROPIC_* env
-vidagent wire codex    # mints codex-studio token + appends the ocproxy provider to ~/.codex/config.toml
+vidagent wire claude   # mints claude-studio token + writes ANTHROPIC_* env + /model discovery
+vidagent wire codex    # mints codex-studio token + wires ~/.codex/config.toml + /model catalog
 # manual equivalent: ocproxy token add <name> --providers <upstream> --json
 # client base URL: http://127.0.0.1:7410/v1  (API key = the client token secret)
 ```
 
-ocproxy translates protocols end-to-end, so any driver works with any upstream —
-no `--protocol` flag needed anymore.
+ocproxy 0.5.0 translates formats end-to-end (OpenAI chat, Anthropic messages, Gemini),
+so any driver works with any upstream — there is no `--protocol` flag to set. `wire codex`
+also picks a valid model from the chosen upstream (e.g. `Venice/gemini-4-carbon`) and writes
+it into `~/.codex/config.toml` alongside the ocproxy provider.
+
+### `/model` uses the ocproxy catalog
+
+Both CLIs get their `/model` picker from the ocproxy catalog of the token's upstream — no
+manual model list to maintain:
+
+- **Claude Code** — `wire claude` points `ANTHROPIC_BASE_URL` at
+  `http://127.0.0.1:7410/anthropic` and sets
+  `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`. At startup Claude Code fetches
+  `GET /v1/models` from ocproxy and lists every model the token can use.
+  If `~/.claude/settings.json` contains a hand-written `modelPicker` with
+  `"replaceBuiltInOptions": true`, it hides the discovered list — delete that `modelPicker`
+  block to let gateway discovery drive `/model`.
+- **Codex** — `wire codex` fetches the same `/v1/models` list and writes a Codex-format
+  catalog to vidagent's managed dir (`~/.config/vidagent/codex-models.json`; `%APPDATA%\vidagent`
+  on Windows, `~/Library/Application Support/vidagent` on macOS). One root key in
+  `~/.codex/config.toml` points at it: `model_catalog_json = "<abs path>"`. Slugs are
+  upstream-prefixed (`Venice/gemini-4-carbon`) so ocproxy routes them unambiguously.
+  Re-run `vidagent wire codex` after you add/refresh models in ocproxy to regenerate it.
 
 vidagent's MCP servers stay wired to **OpenCode** regardless — but you can register the
 same MCP config in Claude Code / Codex (`~/.claude.json` / `~/.codex/config.toml`) if you
@@ -99,15 +120,11 @@ agentcut's Studio chat drives `claude` or `codex` CLIs. vidagent wires either to
 | Driver | Wire format | Pick it when… | Setup writes |
 |---|---|---|---|
 | **Claude Code CLI** | anthropic | your upstream lane is anthropic-style, or you just prefer claude UX | `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` env vars |
-| **Codex CLI** | openai | your lane is **freeai.com / openai-compatible** (the common ocproxy case) | `%USERPROFILE%\.codex\config.toml` + `OCPROXY_API_KEY` env |
+| **Codex CLI** | openai | your lane is **freeai.com / openai-compatible**, or you just prefer codex UX | `~/.codex/config.toml` + `OCPROXY_API_KEY` env |
 
-**Recommendation:** freeai.com or any openai-compatible upstream → **codex**; OpenCode
-free-lane via anthropic-style tooling → **claude**. Both are free installs.
-
-> **Future-proof:** ocproxy's next release adds native client-format translation (claude
-> code and codex will both work over anthropic OR openai formats regardless of upstream).
-> vidagent's wiring already feature-detects ocproxy flags and treats `--protocol` as
-> optional, so the driver setup keeps working across that transition without changes.
+Both drivers work with any upstream through ocproxy 0.5.0 translation (anthropic ↔ openai
+↔ gemini), so pick by workflow preference rather than upstream format. Both are free
+installs; `vidagent doctor` checks the driver env and config it wrote.
 
 ## Upgrades
 

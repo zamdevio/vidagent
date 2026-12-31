@@ -24,7 +24,7 @@ lives in the body or maintainer docs, not the subject).
 
 ## Scopes
 `cli` (apps/cli) · `manifest` (packages/manifest) · `engine` (planner/runner) ·
-`ui` (CLI look/help) · `win32` (platforms/win32) · `maintainer` (docs/brain) ·
+`ui` (CLI look/help) · `wire` (driver wiring) · `maintainer` (docs/brain) ·
 `web` (dashboard) · `pipeline` (workflows/release) · omit for cross-cutting
 
 ## Examples (good)

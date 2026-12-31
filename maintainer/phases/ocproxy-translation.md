@@ -1,6 +1,6 @@
 # Phase — ocproxy native format translation
 
-**Status: smoke-tested, ocproxy-side fixes pending (A–D in ocproxy translation-hardening.md)**
+**Status: implemented in ocproxy 0.5.0 + vidagent; awaiting WSL/Windows validation before v1.0.4 tag**
 
 ## Smoke receipt #2 (2026-12-30, dev build, isolated home @ 7491, mock gemini+anthropic upstreams)
 
@@ -47,10 +47,10 @@ Or release the new version so `ocproxy upgrade --apply` deploys it system-wide.
 - env merge: wiring codex preserves claude's vars and vice versa
 
 ## Remaining for vidagent (this repo)
-1. Re-smoke after ocproxy fixes A-D (same harness)
-2. Windows cross-matrix: claude/codex drivers (Studio chat) vs `go` + `freeai`
-3. Drop `--protocol` from driver wiring once inheritance is stable; simplify docs matrix
-4. Tag v1.0.4
+1. WSL + Windows native validation: `install.ps1`, `vidagent install --yes`,
+   `vidagent doctor`, and the claude/codex `/model` pickers against the ocproxy catalog
+2. Confirm the release pipeline end-to-end on the `v1.0.4` tag, then move this phase to
+   `maintainer/shipped/v1.0.4.md`
 
 ## Original plan (kept for reference)
 1. `ocproxy upgrade --apply` on test machine
@@ -58,3 +58,14 @@ Or release the new version so `ocproxy upgrade --apply` deploys it system-wide.
 3. Drop `--protocol` on token add (feature-detect first)
 4. Simplify docs/ocproxy.md driver matrix
 5. Bump vidagent VERSION, tag, let the pipeline ship it
+
+## Live receipt (2026-12-31, ocproxy 0.5.0 on 127.0.0.1:7410)
+- Claude Code CLI: `claude -p "Reply with exactly: PONG"` -> `PONG`
+- Codex CLI (`codex-cli 0.180.0`): `codex exec` -> `PONG` via `wire codex --upstream=Venice`
+  (`model = "Venice/gemini-4-carbon"` + generated `model_catalog_json`); no metadata warning.
+- Codex driver fixes: root TOML keys before first table, old misplacement repair, valid
+  upstream model selection, no `wire_api = "chat"`.
+- `/model` catalogs: Claude Code uses `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`
+  (`GET /v1/models`); Codex uses managed `codex-models.json` via `model_catalog_json`.
+- Before tagging: validate on WSL and Windows native (install.ps1 + `vidagent install/doctor`,
+  codex/claude `/model` pickers) and confirm release pipeline on the tag.

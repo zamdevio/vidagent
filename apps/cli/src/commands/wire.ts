@@ -5,7 +5,7 @@ import { section, row, msg, footer, fmt, askConfirm, isTTY, askLine } from "../u
 import { VERSION } from "../version";
 import { setManagedEnv, activateShellEnv, ensureFishSource, readManaged } from "../engine/config";
 import * as ocx from "../engine/ocproxy";
-import { claudeDriverPlan, codexDriverPlan, codexConfigPath, applyDriverFiles } from "../engine/drivers";
+import { claudeDriverPlan, codexDriverPlan, codexConfigPath, codexModelCatalog, claudeModelPickerOverridesDiscovery, applyDriverFiles } from "../engine/drivers";
 import { laneById } from "@vidagent/core";
 
 
@@ -104,10 +104,17 @@ export async function wireCommand(args: string[]): Promise<void> {
     const plan = claudeDriverPlan(port, mint.secret!);
     env = plan.env;
     applyDriverFiles(plan);
+    if (claudeModelPickerOverridesDiscovery()) {
+      msg.warn("~/.claude/settings.json has modelPicker.replaceBuiltInOptions=true - it hides the ocproxy models in /model (remove modelPicker to use gateway discovery)");
+    }
   } else {
     const model = ocx.sampleModel(upstream);
     if (model) msg.info(`codex model: ${model}`);
-    const plan = codexDriverPlan(port, mint.secret!, model ?? undefined);
+    let ids = await ocx.fetchProxyModels(port, mint.secret!);
+    if (!ids.length && model) ids = [model.slice(upstream.length + 1)];
+    const catalog = ids.length ? codexModelCatalog(upstream, ids) : undefined;
+    if (ids.length) msg.info(`codex /model catalog: ${ids.length} model(s) from ${upstream}`);
+    const plan = codexDriverPlan(port, mint.secret!, model ?? undefined, catalog);
     env = plan.env;
     if (plan.files.length) applyDriverFiles(plan);
     for (const n of plan.notes) msg.info(n);

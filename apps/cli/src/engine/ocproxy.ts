@@ -107,3 +107,23 @@ export function sampleModel(upstream: string): string | null {
   const first = row?.sample?.split(",")[0]?.trim();
   return first ? `${upstream}/${first}` : null;
 }
+
+/** Full model ids for a client token from ocproxy's /v1/models (the token sees
+ * only the providers it can use). Returns [] when the hub is unreachable. */
+export async function fetchProxyModels(port: number, secret: string): Promise<string[]> {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/v1/models`, {
+      headers: { Authorization: `Bearer ${secret}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { data?: Array<{ id?: string }>; models?: Array<{ id?: string; name?: string }> };
+    const rows = body.data ?? body.models ?? [];
+    const ids = rows
+      .map((m) => (m as { id?: string }).id ?? (m as { name?: string }).name?.replace(/^models\//, ""))
+      .filter((id): id is string => Boolean(id));
+    return [...new Set(ids)];
+  } catch {
+    return [];
+  }
+}
