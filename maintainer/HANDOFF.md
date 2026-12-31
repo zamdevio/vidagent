@@ -235,6 +235,11 @@ results, remaining gaps.
 
 - **Prompt tip for testers:** `vidagent doctor` + exact error line, or `vidagent report`
   after Prompt 1 lands, makes the fix loop fast.
+- **Bug tracker:** `maintainer/phases/bugs.md` (OPEN) — uninstall/`uni` P0 crash
+  (`sym` not imported) plus 8 follow-ups (data-section semantics, Windows-style
+  backslash paths, repeatable `--data`, spaced paths, empty-action mislabel,
+  extra-data mapping, positional ids). Repo/docs scan found no further code crashes;
+  friction items stay in `non-technical-friction.md`.
 - **Do not lose:** v1.0.4 release records in `maintainer/shipped/v1.0.4.md`; Windows quirks
   in `maintainer/systems/windows-quirks.md`; phase docs in `maintainer/phases/`; embedded
   assets under `packages/`; release workflow + trusted publishing setup.
