@@ -30,7 +30,7 @@ model drives them.
 
 <a href="assets/vidagent-showcase.mp4"><img src="assets/vidagent-showcase.gif" width="100%" alt="vidagent showcase — animated preview"></a>
 
-▶ **[Watch the full 66s promo with sound](assets/vidagent-showcase.mp4)**
+▶ **[Watch the full 66s promo with sound](https://github.com/zamdevio/vidagent/blob/main/assets/vidagent-showcase.mp4)** · ⬇ **[Download MP4](https://raw.githubusercontent.com/zamdevio/vidagent/main/assets/vidagent-showcase.mp4)**
 
 <sub>This promo was made by the stack itself — spoken voice, script fragments, code-drawn scenes, captions, synth music.
 Style recipes: [docs/styles.md](docs/styles.md) · [playbook](docs/playbook.md). Voiceover uses edge-tts (free, keyless, online).</sub>
