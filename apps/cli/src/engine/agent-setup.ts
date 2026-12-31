@@ -286,7 +286,7 @@ export function agentMcpNames(agent: AgentId): string[] {
   try {
     const p = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "opencode", "opencode.json");
     if (!existsSync(p)) return [];
-    const cfg = JSON.parse(readFileSync(p, "utf8")) as { mcp?: { servers?: Record<string, unknown> } };
+    const cfg = JSON.parse(readFileSync(p, "utf8").replace(/^\uFEFF/, "")) as { mcp?: { servers?: Record<string, unknown> } };
     return Object.keys(cfg.mcp?.servers ?? {});
   } catch {
     return [];

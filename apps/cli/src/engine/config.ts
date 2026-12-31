@@ -132,6 +132,10 @@ export function writeConfig(cfg: OpenCodeConfig, path = OPENCODE_CONFIG_PATH()):
   writeFileSync(path, JSON.stringify(cfg, null, 2) + "\n");
 }
 
+export function backupFileName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path;
+}
+
 /**
  * Safe write for USER app configs (opencode): timestamped backup -> write ->
  * JSON-validate -> auto-rollback on failure. Never corrupts user originals.
@@ -143,7 +147,7 @@ export function writeUserConfigSafely(
 ): { ok: boolean; backup?: string; rolledBack?: boolean } {
   const existed = existsSync(path);
   const backupPath = existed
-    ? join(BACKUPS_DIR(), `${path.split("/").pop()}.${new Date().toISOString().replace(/[:.]/g, "-")}`)
+    ? join(BACKUPS_DIR(), `${backupFileName(path)}.${new Date().toISOString().replace(/[:.]/g, "-")}`)
     : undefined;
   let previous: string | null = null;
   if (existed) {

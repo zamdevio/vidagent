@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
-  wireMcpServers, setProvider, mcpSpecsFor, readConfig, type OpenCodeConfig,
+  wireMcpServers, setProvider, mcpSpecsFor, readConfig, backupFileName, type OpenCodeConfig,
 } from "./config";
 
 const base = (): OpenCodeConfig => ({ $schema: "https://opencode.ai/config.json" });
@@ -69,6 +69,11 @@ describe("opencode config engine", () => {
 
   test("readConfig returns {} for missing file", () => {
     expect(readConfig("/nonexistent/opencode.json")).toEqual({});
+  });
+
+  test("backupFileName handles Windows and POSIX paths", () => {
+    expect(backupFileName("C:\\Users\\me\\.config\\opencode\\opencode.json")).toBe("opencode.json");
+    expect(backupFileName("/home/me/.config/opencode/opencode.json")).toBe("opencode.json");
   });
 
   test("readConfig accepts UTF-8 BOM (Windows PowerShell 5.x output)", () => {
