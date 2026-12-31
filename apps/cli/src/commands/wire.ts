@@ -5,7 +5,7 @@ import { section, row, msg, footer, fmt, askConfirm, isTTY, askLine } from "../u
 import { VERSION } from "../version";
 import { setManagedEnv, activateShellEnv, ensureFishSource, readManaged } from "../engine/config";
 import * as ocx from "../engine/ocproxy";
-import { claudeDriverPlan, codexDriverPlan, codexConfigPath, codexModelCatalog, claudeModelPickerOverridesDiscovery, applyDriverFiles } from "../engine/drivers";
+import { claudeDriverPlan, codexDriverPlan, codexConfigPath, codexModelCatalog, claudeSettingsConflicts, applyDriverFiles } from "../engine/drivers";
 import { laneById } from "@vidagent/core";
 
 
@@ -14,7 +14,7 @@ export async function wireCommand(args: string[]): Promise<void> {
   const t0 = performance.now();
   const yes = args.includes("--yes");
   const flagsYes = yes;
-  const driver = args.find((a) => !a.startsWith("--")) ?? (isTTY() ? "ask" : null);
+  const driver = args.find((a) => ["claude", "codex", "ask"].includes(a)) ?? (isTTY() ? "ask" : null);
   if (!driver || !["claude", "codex", "ask"].includes(driver)) {
     msg.fail("usage: vidagent wire <claude|codex>");
     return;
@@ -29,22 +29,45 @@ export async function wireCommand(args: string[]): Promise<void> {
   }
   if (!ocx.ensureService()) return;
 
-  // 2. an enabled upstream to route through
-  const upIdx = args.findIndex((a) => a.startsWith("--upstream"));
-  let upstream = upIdx >= 0
-    ? (args[upIdx].includes("=") ? args[upIdx].split("=")[1] : args[upIdx + 1])
-    : undefined;
-  const ups = ocx.enabledUpstreams();
-  if (!upstream) {
-    if (ups.length === 1) upstream = ups[0];
-    else if (ups.length > 1 && isTTY()) {
-      console.log(`  ${fmt.dim("enabled upstreams:")} ${ups.join(", ")}`);
-      upstream = await askLine("route through which upstream?", ups[0]);
-    } else if (ups.length > 1) {
-      upstream = ups[0];
+  // 2. enabled upstreams to route through (comma-separated or repeated --upstream)
+  const rawUpstreams: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith("--upstream=")) {
+      rawUpstreams.push(...a.slice("--upstream=".length).split(","));
+    } else if (a === "--upstream" && args[i + 1] !== undefined) {
+      rawUpstreams.push(...args[++i].split(","));
     }
   }
-  if (!upstream) {
+  const ups = ocx.enabledUpstreams();
+  const canonical = (name: string) => {
+    const n = name.trim();
+    if (!n) return undefined;
+    return ups.find((u) => u === n) ?? ups.find((u) => u.toLowerCase() === n.toLowerCase());
+  };
+  let upstreams: string[] = [];
+  for (const raw of rawUpstreams) {
+    const name = canonical(raw);
+    if (!name) {
+      msg.fail(`unknown or disabled upstream '${raw.trim()}' (enabled: ${ups.join(", ") || "none"})`);
+      return;
+    }
+    if (!upstreams.includes(name)) upstreams.push(name);
+  }
+  if (!upstreams.length) {
+    if (ups.length === 1) upstreams = [ups[0]];
+    else if (ups.length > 1 && isTTY()) {
+      console.log(`  ${fmt.dim("enabled upstreams:")} ${ups.join(", ")}`);
+      const answer = await askLine("route through which upstream(s)? (comma-separated)", ups[0]);
+      for (const raw of answer.split(",")) {
+        const name = canonical(raw);
+        if (name && !upstreams.includes(name)) upstreams.push(name);
+      }
+    } else if (ups.length > 1) {
+      upstreams = [ups[0]];
+    }
+  }
+  if (!upstreams.length) {
     // no upstreams: offer freeai creation
     msg.warn("no enabled upstream on the hub");
     const wantFreeai = isTTY()
@@ -65,15 +88,16 @@ export async function wireCommand(args: string[]): Promise<void> {
       msg.fail(`upstream add failed: ${r.error}`);
       return;
     }
-    upstream = "freeai";
+    upstreams = ["freeai"];
     row("ok", "upstream", "freeai created");
   }
+  msg.info(`upstreams: ${upstreams.join(", ")}`);
 
   // 3. mint client token (ocproxy generates the secret - shown once).
   // Re-wiring: the old token's secret can't be recovered (hash-only), so offer
   // remove + re-mint instead of failing.
   const tokenName = driver === "claude" ? "claude-studio" : "codex-studio";
-  let mint = ocx.mintToken(tokenName, upstream);
+  let mint = ocx.mintToken(tokenName, upstreams);
   if (!mint.ok && mint.exists) {
     const redo = flagsYes || (isTTY() ? await askConfirm(`token '${tokenName}' exists - remove and re-mint?`) : true);
     if (!redo) {
@@ -85,7 +109,7 @@ export async function wireCommand(args: string[]): Promise<void> {
       return;
     }
     row("ok", "token", `${tokenName} removed`);
-    mint = ocx.mintToken(tokenName, upstream);
+    mint = ocx.mintToken(tokenName, upstreams);
     if (!mint.ok) {
       msg.fail(mint.error ?? "token mint failed");
       return;
@@ -104,20 +128,23 @@ export async function wireCommand(args: string[]): Promise<void> {
     const plan = claudeDriverPlan(port, mint.secret!);
     env = plan.env;
     applyDriverFiles(plan);
-    if (claudeModelPickerOverridesDiscovery()) {
-      msg.warn("~/.claude/settings.json has modelPicker.replaceBuiltInOptions=true - it hides the ocproxy models in /model (remove modelPicker to use gateway discovery)");
+    for (const c of claudeSettingsConflicts()) msg.warn(c);
+    if (claudeSettingsConflicts().length) {
+      msg.info("clean those keys (backup first) or run Claude with: vidagent claude (managed session)");
     }
   } else {
-    const model = ocx.sampleModel(upstream);
+    const primary = upstreams[0];
+    const model = ocx.sampleModel(primary);
     if (model) msg.info(`codex model: ${model}`);
-    let ids = await ocx.fetchProxyModels(port, mint.secret!);
-    if (!ids.length && model) ids = [model.slice(upstream.length + 1)];
-    const catalog = ids.length ? codexModelCatalog(upstream, ids) : undefined;
-    if (ids.length) msg.info(`codex /model catalog: ${ids.length} model(s) from ${upstream}`);
+    const entries = await ocx.fetchProxyModels(port, mint.secret!);
+    if (!entries.length && model) entries.push({ id: model.slice(primary.length + 1), upstream: primary });
+    const catalog = entries.length ? codexModelCatalog(entries, primary) : undefined;
+    if (entries.length) msg.info(`codex /model catalog: ${entries.length} model(s) from ${upstreams.join(", ")}`);
     const plan = codexDriverPlan(port, mint.secret!, model ?? undefined, catalog);
     env = plan.env;
     if (plan.files.length) applyDriverFiles(plan);
     for (const n of plan.notes) msg.info(n);
+    msg.info("if Codex is already open: restart it (or run 'codex app-server daemon restart') so /model reloads");
   }
   setManagedEnv(env);
   const activation = activateShellEnv(readManaged().managedEnv ?? {}, { win32Setx: true });
@@ -132,7 +159,7 @@ export async function wireCommand(args: string[]): Promise<void> {
   if (driver === "claude") msg.info("test: open agentcut Studio - its chat box should detect 'claude' now");
   else msg.info(`test: codex config at ${codexConfigPath()} points at the hub`);
 
-  footer([`${driver} wired → ${upstream}`], performance.now() - t0);
+  footer([`${driver} wired → ${upstreams.join(", ")}`], performance.now() - t0);
 }
 
 async function promptValue(label: string, def: string): Promise<string> {

@@ -74,7 +74,7 @@ describe("driver wiring (lane B)", () => {
   });
 
   test("codex model catalog: upstream-prefixed slugs, required fields, unique", () => {
-    const json = codexModelCatalog("Venice", ["gemini-4-carbon", "gemini-4-carbon", "gemini-4-argon"]);
+    const json = codexModelCatalog(["gemini-4-carbon", "gemini-4-carbon", "gemini-4-argon"], "Venice");
     const cat = JSON.parse(json) as { models: Array<Record<string, unknown>> };
     expect(cat.models.length).toBe(2);
     expect(cat.models[0].slug).toBe("Venice/gemini-4-carbon");
@@ -86,6 +86,17 @@ describe("driver wiring (lane B)", () => {
     expect(cat.models[1].priority).toBe(2);
     expect(codexCatalogPath()).toContain("vidagent");
     expect(codexCatalogPath()).toMatch(/codex-models\.json$/);
+  });
+
+  test("codex model catalog: multi-upstream entries keep provider names unique", () => {
+    const json = codexModelCatalog(
+      [{ id: "auto/coding:free", upstream: "FreeAI" }, { id: "gemini-4-carbon", upstream: "Venice" }],
+      "FreeAI"
+    );
+    const cat = JSON.parse(json) as { models: Array<{ slug: string; display_name: string; description: string }> };
+    expect(cat.models.map((m) => m.slug)).toEqual(["FreeAI/auto/coding:free", "Venice/gemini-4-carbon"]);
+    expect(cat.models[0].display_name).toBe("auto/coding:free");
+    expect(cat.models[1].description).toContain("Venice");
   });
 
   test("codex merge: model_catalog_json root key before first table", () => {

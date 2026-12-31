@@ -51,6 +51,9 @@ Mint a client token, then point the client at ocproxy:
 ```bash
 vidagent wire claude   # mints claude-studio token + writes ANTHROPIC_* env + /model discovery
 vidagent wire codex    # mints codex-studio token + wires ~/.codex/config.toml + /model catalog
+# multiple providers on one token (comma-separated, order = default model first):
+vidagent wire codex --upstream=Venice,FreeAI
+vidagent wire claude --upstream=Venice,FreeAI
 # manual equivalent: ocproxy token add <name> --providers <upstream> --json
 # client base URL: http://127.0.0.1:7410/v1  (API key = the client token secret)
 ```

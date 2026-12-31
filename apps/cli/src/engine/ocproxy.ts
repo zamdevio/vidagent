@@ -78,11 +78,12 @@ export interface MintResult {
 }
 
 // mint a client token; let ocproxy generate the secret (shown once) and capture it
-export function mintToken(name: string, upstream: string): MintResult {
+export function mintToken(name: string, upstreams: string | string[]): MintResult {
   if (tokenExists(name)) {
     return { ok: false, exists: true, error: `token '${name}' already exists` };
   }
-  const r = oc(["token", "add", name, "--providers", upstream, "--json"]);
+  const providers = (Array.isArray(upstreams) ? upstreams : [upstreams]).join(",");
+  const r = oc(["token", "add", name, "--providers", providers, "--json"]);
   const data = r.envelope?.data as { token?: string } | null;
   if (data?.token) return { ok: true, secret: data.token };
   // human fallback: "token  <secret>" row
@@ -108,21 +109,39 @@ export function sampleModel(upstream: string): string | null {
   return first ? `${upstream}/${first}` : null;
 }
 
-/** Full model ids for a client token from ocproxy's /v1/models (the token sees
- * only the providers it can use). Returns [] when the hub is unreachable. */
-export async function fetchProxyModels(port: number, secret: string): Promise<string[]> {
+export interface ProxyModelEntry {
+  id: string;
+  upstream?: string;
+}
+
+/** Full model catalog for a client token from ocproxy's /v1/models (the token
+ * sees only the providers it can use). Each entry carries `owned_by` (the
+ * upstream name) so multi-provider tokens can build unambiguous model ids.
+ * Returns [] when the hub is unreachable. */
+export async function fetchProxyModels(port: number, secret: string): Promise<ProxyModelEntry[]> {
   try {
     const res = await fetch(`http://127.0.0.1:${port}/v1/models`, {
       headers: { Authorization: `Bearer ${secret}` },
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return [];
-    const body = (await res.json()) as { data?: Array<{ id?: string }>; models?: Array<{ id?: string; name?: string }> };
+    const body = (await res.json()) as {
+      data?: Array<{ id?: string; owned_by?: string; upstream?: string }>;
+      models?: Array<{ id?: string; name?: string; owned_by?: string; upstream?: string }>;
+    };
     const rows = body.data ?? body.models ?? [];
-    const ids = rows
-      .map((m) => (m as { id?: string }).id ?? (m as { name?: string }).name?.replace(/^models\//, ""))
-      .filter((id): id is string => Boolean(id));
-    return [...new Set(ids)];
+    const out: ProxyModelEntry[] = [];
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const id = row.id ?? row.name?.replace(/^models\//, "");
+      if (!id) continue;
+      const upstream = row.owned_by ?? row.upstream;
+      const key = `${upstream ?? ""}\0${id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ id, upstream });
+    }
+    return out;
   } catch {
     return [];
   }

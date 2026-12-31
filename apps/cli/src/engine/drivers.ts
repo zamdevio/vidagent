@@ -53,44 +53,62 @@ export function codexCatalogPath(): string {
 /** Build a Codex-native model catalog (codex >= 0.160 `model_catalog_json`).
  * Slugs are upstream-prefixed so ocproxy routes every picker selection
  * unambiguously even when model ids collide across providers. */
-export function codexModelCatalog(upstream: string, modelIds: string[]): string {
+export function codexModelCatalog(
+  models: Array<{ id: string; upstream?: string } | string>,
+  fallbackUpstream: string
+): string {
   const seen = new Set<string>();
-  const models = modelIds
-    .filter((id) => {
-      if (!id || seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    })
-    .map((id, i) => ({
-      slug: `${upstream}/${id}`,
-      display_name: id,
-      description: `via ocproxy · ${upstream}`,
-      base_instructions: "You are a coding assistant.",
-      supported_reasoning_levels: [],
-      shell_type: "unified_exec",
-      visibility: "list",
-      supported_in_api: true,
-      priority: i + 1,
-      support_verbosity: false,
-      truncation_policy: { mode: "bytes", limit: 10000 },
-      experimental_supported_tools: [],
-      apply_patch_tool_type: "freeform",
-      context_window: 128000,
-      max_context_window: 128000,
-    }));
-  return JSON.stringify({ models }, null, 2) + "\n";
+  const entries: Array<{ slug: string; id: string; upstream: string }> = [];
+  for (const m of models) {
+    const id = typeof m === "string" ? m : m.id;
+    const upstream = typeof m === "string" ? fallbackUpstream : (m.upstream || fallbackUpstream);
+    if (!id || !upstream) continue;
+    const slug = `${upstream}/${id}`;
+    if (seen.has(slug)) continue;
+    seen.add(slug);
+    entries.push({ slug, id, upstream });
+  }
+  const out = entries.map((e, i) => ({
+    slug: e.slug,
+    display_name: e.id,
+    description: `via ocproxy · ${e.upstream}`,
+    base_instructions: "You are a coding assistant.",
+    supported_reasoning_levels: [],
+    shell_type: "unified_exec",
+    visibility: "list",
+    supported_in_api: true,
+    priority: i + 1,
+    support_verbosity: false,
+    truncation_policy: { mode: "bytes", limit: 10000 },
+    experimental_supported_tools: [],
+    apply_patch_tool_type: "freeform",
+    context_window: 128000,
+    max_context_window: 128000,
+  }));
+  return JSON.stringify({ models: out }, null, 2) + "\n";
 }
 
-/** True when ~/.claude/settings.json pins a modelPicker that replaces the
- * built-in lineup (which also hides gateway-discovered models in /model). */
-export function claudeModelPickerOverridesDiscovery(): boolean {
+/** Conflicts in ~/.claude/settings.json that override or hide vidagent's
+ * managed env / gateway model discovery. Returns human-readable warnings. */
+export function claudeSettingsConflicts(): string[] {
   const p = join(homedir(), ".claude", "settings.json");
-  if (!existsSync(p)) return false;
+  if (!existsSync(p)) return [];
   try {
-    const cfg = JSON.parse(readFileSync(p, "utf8")) as { modelPicker?: { replaceBuiltInOptions?: boolean } };
-    return cfg.modelPicker?.replaceBuiltInOptions === true;
+    const cfg = JSON.parse(readFileSync(p, "utf8")) as {
+      modelPicker?: { replaceBuiltInOptions?: boolean };
+      env?: Record<string, string>;
+    };
+    const out: string[] = [];
+    if (cfg.modelPicker?.replaceBuiltInOptions === true) {
+      out.push("~/.claude/settings.json has modelPicker.replaceBuiltInOptions=true - it hides ocproxy models in /model");
+    }
+    const env = cfg.env ?? {};
+    for (const k of ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY"]) {
+      if (k in env) out.push(`~/.claude/settings.json env.${k} overrides vidagent managed env`);
+    }
+    return out;
   } catch {
-    return false;
+    return [];
   }
 }
 
