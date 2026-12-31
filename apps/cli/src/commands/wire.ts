@@ -7,7 +7,7 @@ import { VERSION } from "../version";
 import { setManagedEnv, activateShellEnv, ensureFishSource, readManaged } from "../engine/config";
 import * as ocx from "../engine/ocproxy";
 import { claudeDriverPlan, codexDriverPlan, codexConfigPath, codexModelCatalog, claudeSettingsPath, claudeSettingsMerge, applyClaudeSettings, readCodexModel, applyDriverFiles } from "../engine/drivers";
-import { laneById } from "@vidagent/core";
+import { laneById } from "../../../../packages/core/src/index";
 import { ensureAgent, type AgentId } from "../engine/agents";
 import { wireAgent, installedMcpComponents } from "../engine/agent-setup";
 

@@ -3,7 +3,7 @@
 // (configs, workspaces, caches) is KEPT by default and only removed when
 // explicitly selected (TTY picker), --delete-all, or --data <path> extras.
 import type { Manifest } from "../../../../packages/manifest/src/index";
-import { safetyOf } from "@vidagent/core";
+import { safetyOf } from "../../../../packages/core/src/index";
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
 import { join } from "node:path";

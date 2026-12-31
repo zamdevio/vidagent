@@ -1,6 +1,6 @@
 // apps/cli/src/commands/lane.ts - interactive brain-lane picker.
 // Presents the presets with full detail, returns the chosen preset.
-import { LANES, type LanePreset } from "@vidagent/core";
+import { LANES, type LanePreset } from "../../../../packages/core/src/index";
 import * as clack from "@clack/prompts";
 import { section, row, fmt, isTTY, msg } from "../ui";
 

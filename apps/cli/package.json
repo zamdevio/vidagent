@@ -31,5 +31,8 @@
     "dist/",
     "LICENSE",
     "README.md"
-  ]
+  ],
+  "dependencies": {
+    "@clack/prompts": "^1.9.1"
+  }
 }

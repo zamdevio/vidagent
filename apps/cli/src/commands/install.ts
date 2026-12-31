@@ -10,7 +10,7 @@ import { readConfig, writeUserConfigSafely, wireMcpServers, mcpSpecsFor } from "
 import { backupUserFile } from "../engine/backup";
 import { detectPM, isLockError, lockHint } from "../engine/pm";
 import { pickLane, presetComponents } from "./lane";
-import { laneById } from "@vidagent/core";
+import { laneById } from "../../../../packages/core/src/index";
 import { section, row, footer, msg, askConfirm, isTTY, fmt } from "../ui";
 import { existsSync, readFileSync } from "node:fs";
 import { VERSION } from "../version";
