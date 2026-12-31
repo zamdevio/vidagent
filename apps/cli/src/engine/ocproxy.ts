@@ -97,3 +97,13 @@ export function addUpstream(name: string, type: string, baseUrl: string, apiKey:
   if (!r.ok) return { ok: false, error: r.text.split("\n").slice(-1)[0]?.slice(0, 120) };
   return { ok: true };
 }
+
+// first sample model of an upstream (from `ocproxy models --json`), for driver model defaults
+export function sampleModel(upstream: string): string | null {
+  const r = oc(["models", "--json"]);
+  const data = r.envelope?.data as { models?: Array<{ upstream?: string; sample?: string }> } | null;
+  const rows = data?.models ?? [];
+  const row = rows.find((m) => m.upstream === upstream);
+  const first = row?.sample?.split(",")[0]?.trim();
+  return first ? `${upstream}/${first}` : null;
+}

@@ -30,7 +30,10 @@ export async function wireCommand(args: string[]): Promise<void> {
   if (!ocx.ensureService()) return;
 
   // 2. an enabled upstream to route through
-  let upstream = args.find((a) => a.startsWith("--upstream"))?.split("=")[1];
+  const upIdx = args.findIndex((a) => a.startsWith("--upstream"));
+  let upstream = upIdx >= 0
+    ? (args[upIdx].includes("=") ? args[upIdx].split("=")[1] : args[upIdx + 1])
+    : undefined;
   const ups = ocx.enabledUpstreams();
   if (!upstream) {
     if (ups.length === 1) upstream = ups[0];
@@ -102,7 +105,9 @@ export async function wireCommand(args: string[]): Promise<void> {
     env = plan.env;
     applyDriverFiles(plan);
   } else {
-    const plan = codexDriverPlan(port, mint.secret!);
+    const model = ocx.sampleModel(upstream);
+    if (model) msg.info(`codex model: ${model}`);
+    const plan = codexDriverPlan(port, mint.secret!, model ?? undefined);
     env = plan.env;
     if (plan.files.length) applyDriverFiles(plan);
     for (const n of plan.notes) msg.info(n);

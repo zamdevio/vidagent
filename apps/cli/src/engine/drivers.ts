@@ -42,8 +42,9 @@ export function codexConfigPath(): string {
   return join(homedir(), ".codex", "config.toml");
 }
 
-export function codexToml(port: number): string {
+export function codexToml(port: number, model?: string): string {
   return [
+    ...(model ? [`model = ${JSON.stringify(model)}`] : []),
     'model_provider = "ocproxy"',
     "",
     "[model_providers.ocproxy]",
@@ -57,11 +58,11 @@ export function codexToml(port: number): string {
 export const CODEX_MARK_BEGIN = "# >>> vidagent ocproxy provider >>>";
 export const CODEX_MARK_END = "# <<< vidagent ocproxy provider <<<";
 
+// TOML rule: root keys (model, model_provider) must appear BEFORE any [table].
+// The table block itself is appended at the end.
 export function codexBlock(port: number): string {
   return [
     CODEX_MARK_BEGIN,
-    'model_provider = "ocproxy"',
-    "",
     "[model_providers.ocproxy]",
     'name = "ocproxy"',
     `base_url = "http://127.0.0.1:${port}/v1"`,
@@ -71,27 +72,69 @@ export function codexBlock(port: number): string {
   ].join("\n");
 }
 
-/** codex driver plan: create the file if absent; if present, APPEND our marked
- * block only when it isn't already there (idempotent, preserves user content). */
-export function codexDriverPlan(port: number, secret: string): DriverEnv {
+function ensureCodexRootKeys(lines: string[], model?: string): { root: string[]; tables: string[] } {
+  const firstTable = lines.findIndex((l) => /^\s*\[/.test(l));
+  const rootEnd = firstTable === -1 ? lines.length : firstTable;
+  const rootLines = lines.slice(0, rootEnd);
+  const tableLines = lines.slice(rootEnd);
+
+  // drop root keys we manage, then re-emit them in canonical order
+  const cleanedRoot = rootLines.filter((l) => {
+    if (/^\s*model_provider\s*=/.test(l)) return false;
+    if (model && /^\s*model\s*=/.test(l)) return false;
+    return true;
+  });
+  while (cleanedRoot.length && cleanedRoot[0].trim() === "") cleanedRoot.shift();
+
+  const root: string[] = [];
+  if (model) root.push(`model = ${JSON.stringify(model)}`);
+  root.push('model_provider = "ocproxy"');
+  if (cleanedRoot.length) root.push("", ...cleanedRoot);
+
+  // repair old buggy writes: a "model_provider = ..." emitted between the begin
+  // marker and the [model_providers.ocproxy] table header (i.e. inside a user table)
+  const cleanedTables: string[] = [];
+  let inMarkedPrelude = false;
+  for (const l of tableLines) {
+    if (l.trim() === CODEX_MARK_BEGIN) { inMarkedPrelude = true; cleanedTables.push(l); continue; }
+    if (inMarkedPrelude && /^\s*\[/.test(l)) inMarkedPrelude = false;
+    if (inMarkedPrelude && /^\s*model_provider\s*=/.test(l)) continue;
+    cleanedTables.push(l);
+  }
+  return { root, tables: cleanedTables };
+}
+
+/** Pure TOML merge: root keys (model, model_provider) go before the first
+ * table; our marked [model_providers.ocproxy] block is appended once. */
+export function codexMerge(content: string, port: number, model?: string): string {
+  const hasProviderTable = content.includes("[model_providers.ocproxy]");
+  const { root, tables } = ensureCodexRootKeys(content.split("\n"), model);
+  const body = tables.join("\n").trim();
+  const out = [...root, ...(body ? ["", body] : [])];
+  if (!hasProviderTable) out.push("", codexBlock(port).trimEnd());
+  return `${out.join("\n")}\n`;
+}
+
+/** codex driver plan: create the file if absent; if present, insert root keys at
+ * the TOP and append the marked provider table at the end (idempotent). */
+export function codexDriverPlan(port: number, secret: string, model?: string): DriverEnv {
   const path = codexConfigPath();
   const existed = existsSync(path);
   const files: DriverEnv["files"] = [];
   if (!existed) {
-    files.push({ path, content: codexToml(port), existed: false });
+    files.push({ path, content: codexToml(port, model), existed: false });
   } else {
     const content = readFileSync(path, "utf8");
-    if (!content.includes("model_providers.ocproxy")) {
-      files.push({ path, content: `${content.trimEnd()}\n\n${codexBlock(port)}`, existed: true });
-    }
+    const merged = codexMerge(content, port, model);
+    if (merged !== content) files.push({ path, content: merged, existed: true });
   }
   return {
     tokenName: "codex-studio",
     env: { OCPROXY_API_KEY: secret },
     files,
     notes: files.length
-      ? [files[0].existed ? `appended ocproxy provider block to ${path} (marked, idempotent)` : `wrote ${path} (openai wire -> ocproxy -> your lane)`]
-      : [`${path} already has the ocproxy provider - nothing to change`],
+      ? [files[0].existed ? `wired ocproxy provider in ${path} (marked, idempotent)` : `wrote ${path}`]
+      : [`${path} already wired - nothing to change`],
   };
 }
 
